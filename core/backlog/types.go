@@ -41,6 +41,7 @@ type Item struct {
 	Topics     []string
 	BlockedBy  []string
 	Related    []string
+	Body       string
 
 	// Derived. CreatedAt and DoneAt are zero if the file is not committed.
 	State     State
