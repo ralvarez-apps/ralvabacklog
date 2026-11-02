@@ -15,7 +15,7 @@ import (
 )
 
 // serverName is the implementation name advertised at initialize.
-const serverName = "rdk-mcp"
+const serverName = "rdk"
 
 // instructions is sent to the client at initialize.
 const instructions = "Tools that read and change the per-item markdown backlog of one repo. " +

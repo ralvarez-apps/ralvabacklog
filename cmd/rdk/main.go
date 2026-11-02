@@ -125,6 +125,7 @@ func newRootCmd() *cobra.Command {
 		a.listCmd(),
 		a.checkCmd(),
 		a.migrateCmd(),
+		a.mcpCmd(),
 	)
 	return root
 }

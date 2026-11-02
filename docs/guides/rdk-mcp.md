@@ -2,40 +2,51 @@
 status: active
 project: ralvadocket
 date: 2026-11-01
-related: [guides/rdk.md, adr/0003-random-id-and-item-schema.md]
+related: [guides/rdk.md, adr/0003-random-id-and-item-schema.md, adr/0007-the-mcp-server-is-a-subcommand.md]
 ---
 
-# Using the rdk-mcp server
+# The rdk MCP server
 
-`rdk-mcp` serves the backlog to an agent over MCP, on stdio. It is the same
-library as the `rdk` CLI (`core/backlog`), so an agent and a person get the same
-rules and the same errors.
+`rdk mcp` serves the backlog to an agent over MCP, on stdio. It is the same
+library as the rest of the CLI (`core/backlog`), so an agent and a person get the
+same rules and the same errors. The server code lives in `transport/mcp`; `rdk
+mcp` is only the entry point (ADR 0007).
 
 ## Run it
 
 ```sh
-go build -o rdk-mcp ./cmd/rdk-mcp
-./rdk-mcp --root docs/backlog           # read and write tools
-./rdk-mcp --root docs/backlog --read-only
+rdk mcp                       # read and write tools
+rdk mcp --read-only           # reads only
+rdk mcp --root ~/repo/docs/backlog
 ```
 
 `--root` defaults to `docs/backlog`; `RDK_ROOT` sets it too. Stdout carries the
 protocol and stays clean; logs go to stderr.
 
-Client config, for example in `.mcp.json`:
+## Register it in a client
 
-```json
-{
-  "mcpServers": {
-    "rdk": {
-      "command": "/path/to/rdk-mcp",
-      "args": ["--root", "/path/to/repo/docs/backlog", "--read-only"]
-    }
-  }
-}
+```sh
+rdk mcp install                     # .mcp.json and opencode.json
+rdk mcp install --for opencode      # only opencode.json
+rdk mcp install --read-only         # register the server with --read-only
+rdk mcp install --name backlog      # register it under another key
 ```
 
-Start with `--read-only` until you trust the agent with writes.
+It preserves the servers and keys already in the file, is idempotent, and writes
+the two shapes the clients read:
+
+```json
+// .mcp.json (Claude Code)
+{ "mcpServers": { "rdk": { "command": "rdk", "args": ["mcp", "--read-only"] } } }
+```
+
+```json
+// opencode.json (OpenCode)
+{ "mcp": { "rdk": { "type": "local", "command": ["rdk", "mcp", "--read-only"], "enabled": true } } }
+```
+
+`rdk` must be on `PATH` (the client launches it, not you), so `go install
+./cmd/rdk` first. Start with `--read-only` until you trust the agent with writes.
 
 ## Tools
 
@@ -73,3 +84,5 @@ advertises its output schema, so a client can check results.
 - An argument is rejected before the library runs: the message names the field
   that does not match the schema, for example a state outside `pending`,
   `active`, `done` or `archive`.
+- The client says it cannot start the server: `rdk` is not on its `PATH`. Either
+  put it there or change the `command` in the config to an absolute path.
