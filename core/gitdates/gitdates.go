@@ -1,15 +1,17 @@
-// Package gitdates derives created_at and done_at from the git history.
-// The md does not store dates (portal-design.md, §6).
+// Package gitdates derives created_at and done_at from the git history, using
+// go-git (no git binary needed). The md does not store dates (portal-design.md, §6).
 package gitdates
 
 import (
-	"bytes"
+	"context"
 	"errors"
-	"fmt"
-	"os/exec"
+	"os"
 	"path/filepath"
-	"strings"
 	"time"
+
+	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/go-git/go-git/v5/plumbing/object"
 )
 
 // Dates are the dates of one backlog file. Zero values mean no commit touches it.
@@ -18,77 +20,125 @@ type Dates struct {
 	DoneAt    time.Time // latest commit that added or renamed the file to its current path
 }
 
-// ForFile returns the dates of file. A file outside a git work tree, or one that
-// is not committed yet, returns zero Dates and no error.
-func ForFile(file string) (Dates, error) {
-	dir, base := filepath.Dir(file), filepath.Base(file)
-	var exitErr *exec.ExitError
-	prefix, err := git(dir, "rev-parse", "--show-prefix")
-	if err != nil {
-		if errors.As(err, &exitErr) {
-			return Dates{}, nil // not a git work tree
-		}
-		return Dates{}, err
-	}
-	// Git prints paths from the top of the work tree, so compare against the full path.
-	want := strings.TrimRight(prefix, "\n") + base
-
-	// A repo with no commits yet has no history to read.
-	if _, err := git(dir, "rev-parse", "--verify", "--quiet", "HEAD"); err != nil {
-		if errors.As(err, &exitErr) {
-			return Dates{}, nil
-		}
-		return Dates{}, err
-	}
-
-	out, err := git(dir, "log", "--follow", "--name-status", "--format=%x1e%cI", "--", base)
-	if err != nil {
-		return Dates{}, err
-	}
-	return parseLog(out, want)
+// fileChange is one file-level change in a commit, by name. An empty from means
+// the file was added; an empty to means it was deleted.
+type fileChange struct {
+	from, to string
 }
 
-// parseLog reads the output of `git log --name-status` with commits newest first.
-func parseLog(out, want string) (Dates, error) {
+// ForFile returns the dates of file, following renames backwards like
+// `git log --follow`. A file outside a git work tree, in a repo without commits,
+// or not committed yet returns zero Dates and no error.
+func ForFile(file string) (Dates, error) {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return Dates{}, err
+	}
+	root, ok := worktreeRoot(filepath.Dir(abs))
+	if !ok {
+		return Dates{}, nil
+	}
+	repo, err := git.PlainOpen(root)
+	if err != nil {
+		return Dates{}, err
+	}
+	head, err := repo.Head()
+	if errors.Is(err, plumbing.ErrReferenceNotFound) {
+		return Dates{}, nil
+	}
+	if err != nil {
+		return Dates{}, err
+	}
+	rel, err := filepath.Rel(root, abs)
+	if err != nil {
+		return Dates{}, err
+	}
+	return follow(repo, head.Hash(), filepath.ToSlash(rel))
+}
+
+// worktreeRoot returns the nearest directory at or above dir that holds a .git entry.
+func worktreeRoot(dir string) (string, bool) {
+	for {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return dir, true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", false
+		}
+		dir = parent
+	}
+}
+
+// follow walks history from `from` backwards, one diff per commit against its
+// first parent. It tracks the file's name through renames. The walk runs to the
+// root commit, so an earlier add of the same name still counts for created_at,
+// as `git log --follow --diff-filter=A` does.
+func follow(repo *git.Repository, from plumbing.Hash, name string) (Dates, error) {
+	commits, err := repo.Log(&git.LogOptions{From: from, Order: git.LogOrderCommitterTime})
+	if err != nil {
+		return Dates{}, err
+	}
+	defer commits.Close()
+
 	var dates Dates
-	for _, rec := range strings.Split(out, "\x1e") {
-		lines := strings.Split(strings.TrimSpace(rec), "\n")
-		if lines[0] == "" {
-			continue
-		}
-		when, err := time.Parse(time.RFC3339, lines[0])
+	current := name // the file's name at this point in history
+	err = commits.ForEach(func(c *object.Commit) error {
+		changes, err := fileChanges(c)
 		if err != nil {
-			return Dates{}, fmt.Errorf("gitdates: parse commit date %q: %w", lines[0], err)
+			return err
 		}
-		for _, line := range lines[1:] {
-			fields := strings.Split(line, "\t")
-			if len(fields) < 2 {
-				continue
-			}
-			status, dest := fields[0], fields[len(fields)-1]
-			added := strings.HasPrefix(status, "A")
-			if added {
-				// Newest first, so the last add seen is the oldest one.
-				dates.CreatedAt = when
-			}
-			arrived := added || strings.HasPrefix(status, "R")
-			if arrived && dest == want && dates.DoneAt.IsZero() {
-				// Newest first, so the first arrival at the current path is the latest.
+		when := c.Committer.When
+		for _, ch := range changes {
+			// Arrival at the current path: an add or a rename into it. Newest first, so the first one wins.
+			if ch.to == name && ch.from != ch.to && dates.DoneAt.IsZero() {
 				dates.DoneAt = when
 			}
+			if ch.to != current {
+				continue
+			}
+			switch {
+			case ch.from == "":
+				dates.CreatedAt = when // the last add seen is the oldest one
+			case ch.from != ch.to:
+				current = ch.from // this commit renamed the file from ch.from
+			}
 		}
-	}
-	return dates, nil
+		return nil
+	})
+	return dates, err
 }
 
-// git runs a git command in dir and returns its standard output.
-func git(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+// fileChanges lists the file-level changes of c against its first parent. The
+// root commit has no parent, so every file in it counts as added.
+func fileChanges(c *object.Commit) ([]fileChange, error) {
+	tree, err := c.Tree()
 	if err != nil {
-		return "", fmt.Errorf("gitdates: git %s: %w: %s", args[0], err, strings.TrimSpace(stderr.String()))
+		return nil, err
 	}
-	return string(out), nil
+	if c.NumParents() == 0 {
+		var out []fileChange
+		err := tree.Files().ForEach(func(f *object.File) error {
+			out = append(out, fileChange{to: f.Name})
+			return nil
+		})
+		return out, err
+	}
+	parent, err := c.Parent(0)
+	if err != nil {
+		return nil, err
+	}
+	parentTree, err := parent.Tree()
+	if err != nil {
+		return nil, err
+	}
+	changes, err := object.DiffTreeWithOptions(context.Background(), parentTree, tree, &object.DiffTreeOptions{DetectRenames: true})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]fileChange, 0, len(changes))
+	for _, ch := range changes {
+		out = append(out, fileChange{from: ch.From.Name, to: ch.To.Name})
+	}
+	return out, nil
 }

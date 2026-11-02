@@ -2,31 +2,57 @@ package gitdates
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing/object"
 )
 
-// gitIn runs git in dir with a fixed author and committer date.
-func gitIn(t *testing.T, dir, date string, args ...string) {
+func day(d int) time.Time {
+	return time.Date(2026, 1, d, 10, 0, 0, 0, time.UTC)
+}
+
+// commitAt stages every change in the work tree (adds, edits, deletes) and commits it at when.
+func commitAt(t *testing.T, repo *git.Repository, when time.Time) {
 	t.Helper()
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-	cmd.Env = append(os.Environ(),
-		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid",
-		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid",
-		"GIT_AUTHOR_DATE="+date, "GIT_COMMITTER_DATE="+date,
-	)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
+	wt, err := repo.Worktree()
+	if err != nil {
+		t.Fatal(err)
 	}
+	if err := wt.AddWithOptions(&git.AddOptions{All: true}); err != nil {
+		t.Fatal(err)
+	}
+	sig := &object.Signature{Name: "test", Email: "test@example.invalid", When: when}
+	if _, err := wt.Commit("commit", &git.CommitOptions{Author: sig, Committer: sig}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func initRepo(t *testing.T) (string, *git.Repository) {
+	t.Helper()
+	dir := t.TempDir()
+	repo, err := git.PlainInit(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir, repo
 }
 
 func TestForFileOutsideRepo(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "x.md")
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	writeFile(t, file, "x")
 	d, err := ForFile(file)
 	if err != nil {
 		t.Fatalf("ForFile outside a repo: %v", err)
@@ -37,63 +63,92 @@ func TestForFileOutsideRepo(t *testing.T) {
 }
 
 func TestForFileDatesFollowTheMove(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not installed")
-	}
-	repo := t.TempDir()
-	gitIn(t, repo, "2026-01-01T10:00:00Z", "init", "-q")
-	pending := filepath.Join(repo, "docs", "pending", "k7f3qz-x.md")
-	done := filepath.Join(repo, "docs", "done", "k7f3qz-x.md")
-	if err := os.MkdirAll(filepath.Dir(pending), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	dir, repo := initRepo(t)
+	pending := filepath.Join(dir, "docs", "pending", "k7f3qz-x.md")
+	done := filepath.Join(dir, "docs", "done", "k7f3qz-x.md")
 	const body = "---\ntitle: x\n---\nbody that stays the same across the move\n"
-	if err := os.WriteFile(pending, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	gitIn(t, repo, "2026-01-01T10:00:00Z", "add", ".")
-	gitIn(t, repo, "2026-01-01T10:00:00Z", "commit", "-q", "-m", "add")
 
-	if err := os.MkdirAll(filepath.Dir(done), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	gitIn(t, repo, "2026-01-02T10:00:00Z", "mv", "docs/pending/k7f3qz-x.md", "docs/done/k7f3qz-x.md")
-	gitIn(t, repo, "2026-01-02T10:00:00Z", "commit", "-q", "-m", "done")
+	writeFile(t, pending, body)
+	commitAt(t, repo, day(1))
 
-	if err := os.WriteFile(done, []byte(body+"edited later\n"), 0o644); err != nil {
+	if err := os.Remove(pending); err != nil {
 		t.Fatal(err)
 	}
-	gitIn(t, repo, "2026-01-03T10:00:00Z", "commit", "-q", "-am", "edit")
+	writeFile(t, done, body)
+	commitAt(t, repo, day(2))
+
+	writeFile(t, done, body+"edited later\n")
+	commitAt(t, repo, day(3))
 
 	d, err := ForFile(done)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCreated := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
-	wantDone := time.Date(2026, 1, 2, 10, 0, 0, 0, time.UTC)
-	if !d.CreatedAt.Equal(wantCreated) {
-		t.Errorf("CreatedAt = %v, want %v", d.CreatedAt, wantCreated)
+	if !d.CreatedAt.Equal(day(1)) {
+		t.Errorf("CreatedAt = %v, want %v", d.CreatedAt, day(1))
 	}
-	if !d.DoneAt.Equal(wantDone) {
-		t.Errorf("DoneAt = %v, want %v (the move, not the later edit)", d.DoneAt, wantDone)
+	if !d.DoneAt.Equal(day(2)) {
+		t.Errorf("DoneAt = %v, want %v (the move, not the later edit)", d.DoneAt, day(2))
 	}
 }
 
-func TestForFileUncommitted(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not installed")
-	}
-	repo := t.TempDir()
-	gitIn(t, repo, "2026-01-01T10:00:00Z", "init", "-q")
-	file := filepath.Join(repo, "k7f3qz-x.md")
-	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+func TestForFileOldestAddWinsAfterReadd(t *testing.T) {
+	dir, repo := initRepo(t)
+	pending := filepath.Join(dir, "docs", "pending", "k7f3qz-x.md")
+	done := filepath.Join(dir, "docs", "done", "k7f3qz-x.md")
+	const body = "---\ntitle: x\n---\nbody\n"
+
+	writeFile(t, pending, body)
+	commitAt(t, repo, day(1)) // first add
+	if err := os.Remove(pending); err != nil {
 		t.Fatal(err)
 	}
-	d, err := ForFile(file)
+	commitAt(t, repo, day(2)) // deleted
+	writeFile(t, pending, body)
+	commitAt(t, repo, day(3)) // added again under the same name
+	if err := os.Remove(pending); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, done, body)
+	commitAt(t, repo, day(4)) // moved to done
+
+	d, err := ForFile(done)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.CreatedAt.Equal(day(1)) {
+		t.Errorf("CreatedAt = %v, want the first add %v", d.CreatedAt, day(1))
+	}
+	if !d.DoneAt.Equal(day(4)) {
+		t.Errorf("DoneAt = %v, want the move %v", d.DoneAt, day(4))
+	}
+}
+
+func TestForFileUncommittedInRepoWithHistory(t *testing.T) {
+	dir, repo := initRepo(t)
+	writeFile(t, filepath.Join(dir, "k7f3qz-x.md"), "x")
+	commitAt(t, repo, day(1))
+
+	untracked := filepath.Join(dir, "aaaaaa-y.md")
+	writeFile(t, untracked, "y")
+	d, err := ForFile(untracked)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !d.CreatedAt.IsZero() || !d.DoneAt.IsZero() {
-		t.Fatalf("uncommitted file should have zero dates, got %+v", d)
+		t.Fatalf("untracked file should have zero dates, got %+v", d)
+	}
+}
+
+func TestForFileRepoWithoutCommits(t *testing.T) {
+	dir, _ := initRepo(t)
+	file := filepath.Join(dir, "k7f3qz-x.md")
+	writeFile(t, file, "x")
+	d, err := ForFile(file)
+	if err != nil {
+		t.Fatalf("repo without commits: %v", err)
+	}
+	if !d.CreatedAt.IsZero() || !d.DoneAt.IsZero() {
+		t.Fatalf("expected zero dates, got %+v", d)
 	}
 }
