@@ -159,9 +159,11 @@ func transition(root string, ref Ref, from []State, to State, mutate func(*itemF
 			return err
 		}
 		item.Blocked = isBlocked(item, stateIndex(fresh))
-		if err := finishDates(root, &item); err != nil {
+		dates, err := datesOf(root)
+		if err != nil {
 			return err
 		}
+		finishDates(dates, &item)
 		out = item
 		return nil
 	})

@@ -162,17 +162,25 @@ func isBlocked(item Item, states map[string]State) bool {
 	return false
 }
 
-// finishDates fills created_at and done_at from git. An uncommitted file keeps zero dates.
-func finishDates(root string, item *Item) error {
-	d, err := gitdates.ForFile(filepath.Join(root, item.Path))
+// datesOf reads the git dates of every file under root in one pass over the
+// history. A listing asks once, not once per item: the walk costs a diff per
+// commit either way, and per-item walks multiply it by the number of files.
+func datesOf(root string) (map[string]gitdates.Dates, error) {
+	dates, err := gitdates.ForTree(root)
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("git dates: %w", err)
 	}
+	return dates, nil
+}
+
+// finishDates fills created_at and done_at from the dates of the backlog. An
+// uncommitted file keeps zero dates.
+func finishDates(dates map[string]gitdates.Dates, item *Item) {
+	d := dates[item.Path]
 	item.CreatedAt = d.CreatedAt
 	if item.State == StateDone {
 		item.DoneAt = d.DoneAt
 	}
-	return nil
 }
 
 // findEntry returns the single file for id. Two files with the same id are an error.

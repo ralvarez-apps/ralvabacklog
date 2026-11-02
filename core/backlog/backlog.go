@@ -34,6 +34,10 @@ func ListItems(root string, f Filter) ([]Item, error) {
 		return nil, errors.Join(errs...)
 	}
 	states := stateIndex(entries)
+	dates, err := datesOf(root)
+	if err != nil {
+		return nil, err
+	}
 	var items []Item
 	for _, e := range entries {
 		item, err := readItem(e, proj.Slug)
@@ -44,9 +48,7 @@ func ListItems(root string, f Filter) ([]Item, error) {
 		if !matchesFilter(item, f) {
 			continue
 		}
-		if err := finishDates(root, &item); err != nil {
-			return nil, err
-		}
+		finishDates(dates, &item)
 		items = append(items, item)
 	}
 	slices.SortFunc(items, compareItems)
@@ -75,9 +77,11 @@ func GetItem(root string, ref Ref) (Item, error) {
 		return Item{}, err
 	}
 	item.Blocked = isBlocked(item, stateIndex(entries))
-	if err := finishDates(root, &item); err != nil {
+	dates, err := datesOf(root)
+	if err != nil {
 		return Item{}, err
 	}
+	finishDates(dates, &item)
 	return item, nil
 }
 

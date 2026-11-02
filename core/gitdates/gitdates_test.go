@@ -157,3 +157,63 @@ func TestForFileRepoWithoutCommits(t *testing.T) {
 		t.Fatalf("expected zero dates, got %+v", d)
 	}
 }
+
+func TestForTreeIsRelativeToTheDir(t *testing.T) {
+	t.Parallel()
+	dir, repo := initRepo(t)
+	backlog := filepath.Join(dir, "docs", "backlog")
+	writeFile(t, filepath.Join(backlog, "pending", "aaaaaa-one.md"), "one\n")
+	writeFile(t, filepath.Join(backlog, "pending", "bbbbbb-two.md"), "two\n")
+	writeFile(t, filepath.Join(dir, "README.md"), "outside the backlog\n")
+	commitAt(t, repo, day(1))
+
+	dates, err := ForTree(backlog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dates) != 2 {
+		t.Fatalf("got %d files, want 2: %+v", len(dates), dates)
+	}
+	for name := range dates {
+		if name != "pending/aaaaaa-one.md" && name != "pending/bbbbbb-two.md" {
+			t.Errorf("unexpected key %q", name)
+		}
+	}
+	if !dates["pending/aaaaaa-one.md"].CreatedAt.Equal(day(1)) {
+		t.Errorf("CreatedAt = %v, want %v", dates["pending/aaaaaa-one.md"].CreatedAt, day(1))
+	}
+}
+
+func TestForTreeFollowsEveryRenameInOnePass(t *testing.T) {
+	t.Parallel()
+	dir, repo := initRepo(t)
+	backlog := filepath.Join(dir, "docs", "backlog")
+	old := filepath.Join(backlog, "pending", "k7f3qz-x.md")
+	moved := filepath.Join(backlog, "active", "k7f3qz-x.md")
+	const body = "---\ntitle: x\n---\nbody that stays the same across the move\n"
+
+	writeFile(t, old, body)
+	commitAt(t, repo, day(1))
+	if err := os.Remove(old); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, moved, body)
+	commitAt(t, repo, day(2))
+	writeFile(t, moved, body+"edited later\n")
+	commitAt(t, repo, day(3))
+
+	dates, err := ForTree(backlog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	movedDates, ok := dates["active/k7f3qz-x.md"]
+	if !ok {
+		t.Fatalf("the moved file is missing from %+v", dates)
+	}
+	if !movedDates.CreatedAt.Equal(day(1)) {
+		t.Errorf("CreatedAt = %v, want %v", movedDates.CreatedAt, day(1))
+	}
+	if !movedDates.DoneAt.Equal(day(2)) {
+		t.Errorf("DoneAt = %v, want %v", movedDates.DoneAt, day(2))
+	}
+}
