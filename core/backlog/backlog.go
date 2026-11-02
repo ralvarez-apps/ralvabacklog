@@ -113,7 +113,15 @@ func Check(root string) error {
 			}
 		}
 		if item.Resolution != "" && e.state != StateArchive {
-			errs = append(errs, fmt.Errorf("%w: %s: resolution is only allowed in %s/", ErrInvalidFrontmatter, e.rel, dirOf(StateArchive)))
+			errs = append(
+				errs,
+				fmt.Errorf(
+					"%w: %s: resolution is only allowed in %s/",
+					ErrInvalidFrontmatter,
+					e.rel,
+					dirOf(StateArchive),
+				),
+			)
 		}
 	}
 	return errors.Join(errs...)

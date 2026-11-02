@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ralvarezdev/ralvadocket/core/backlog"
 	"go.ralvarez.dev/corekit"
 	"go.ralvarez.dev/mcpkit/mcpserver"
+
+	"github.com/ralvarezdev/ralvadocket/core/backlog"
 )
 
 // handlers drive core/backlog for each tool. Every handler returns its library
@@ -23,51 +24,72 @@ func (h *handlers) readTools() []tool {
 			Name: "list_projects", Title: "List projects", ReadOnly: true, Idempotent: true,
 			Description: "The project of this backlog and its sections." + dataNote,
 		}, h.listProjects},
-		{mcpserver.ToolSpec{
-			Name: "list_items", Title: "List items", ReadOnly: true, Idempotent: true,
-			Description: "Items of the backlog, filtered by state, priority, section, topic or blocked state, in state order then id." + dataNote,
-		}, h.listItems},
+		{
+			mcpserver.ToolSpec{
+				Name:        "list_items",
+				Title:       "List items",
+				ReadOnly:    true,
+				Idempotent:  true,
+				Description: "Items of the backlog, filtered by state, priority, section, topic or blocked state, in state order then id." + dataNote,
+			},
+			h.listItems,
+		},
 		{mcpserver.ToolSpec{
 			Name: "get_item", Title: "Get item", ReadOnly: true, Idempotent: true,
 			Description: "One item by reference: an id such as k7f3qz, or project#id for another project." + dataNote,
 		}, h.getItem},
-		{mcpserver.ToolSpec{
-			Name: "check", Title: "Check backlog", ReadOnly: true, Idempotent: true,
-			Description: "Validate the backlog. Fails with the first kind of problem found, not the full list." + dataNote,
-		}, h.check},
+		{
+			mcpserver.ToolSpec{
+				Name:        "check",
+				Title:       "Check backlog",
+				ReadOnly:    true,
+				Idempotent:  true,
+				Description: "Validate the backlog. Fails with the first kind of problem found, not the full list." + dataNote,
+			},
+			h.check,
+		},
 	}
 }
 
 func (h *handlers) writeTools() []tool {
 	return []tool{
-		{mcpserver.ToolSpec{
-			Name: "add_item", Title: "Add item",
-			Description: "Create an item in pending with a random id. The section must be declared in project.md." + dataNote,
-		}, h.addItem},
+		{
+			mcpserver.ToolSpec{
+				Name:        "add_item",
+				Title:       "Add item",
+				Description: "Create an item in pending with a random id. The section must be declared in project.md." + dataNote,
+			},
+			h.addItem,
+		},
 		{mcpserver.ToolSpec{
 			Name: "start", Title: "Start item",
 			Description: "Move an item from pending to active." + dataNote,
-		}, h.transition("start", backlog.Start)},
+		}, h.transition(backlog.Start)},
 		{mcpserver.ToolSpec{
 			Name: "done", Title: "Finish item",
 			Description: "Move an item from pending or active to done." + dataNote,
-		}, h.transition("done", backlog.Done)},
+		}, h.transition(backlog.Done)},
 		{mcpserver.ToolSpec{
 			Name: "reopen", Title: "Reopen item",
 			Description: "Move a done or archived item back to pending and clear its resolution." + dataNote,
-		}, h.transition("reopen", backlog.Reopen)},
+		}, h.transition(backlog.Reopen)},
 		{mcpserver.ToolSpec{
 			Name: "archive", Title: "Archive item",
 			Description: "Move an item from pending, active or done to archive." + dataNote,
-		}, h.transition("archive", backlog.Archive)},
+		}, h.transition(backlog.Archive)},
 		{mcpserver.ToolSpec{
 			Name: "drop", Title: "Drop item",
 			Description: "Archive an item as dropped (resolution: dropped)." + dataNote,
-		}, h.transition("drop", backlog.Drop)},
-		{mcpserver.ToolSpec{
-			Name: "set", Title: "Set item fields", Idempotent: true,
-			Description: "Change priority, section, topics, blockers or related items. Only the fields given change; the body and the state do not." + dataNote,
-		}, h.set},
+		}, h.transition(backlog.Drop)},
+		{
+			mcpserver.ToolSpec{
+				Name:        "set",
+				Title:       "Set item fields",
+				Idempotent:  true,
+				Description: "Change priority, section, topics, blockers or related items. Only the fields given change; the body and the state do not." + dataNote,
+			},
+			h.set,
+		},
 	}
 }
 
@@ -103,8 +125,8 @@ func (h *handlers) listItems(_ context.Context, raw json.RawMessage) (any, error
 		return nil, backlog.Classify(err)
 	}
 	out := make([]backlog.Item, 0, len(items))
-	for _, it := range items {
-		out = append(out, outputItem(it))
+	for i := range items {
+		out = append(out, outputItem(items[i]))
 	}
 	return out, nil
 }
@@ -167,7 +189,7 @@ func (h *handlers) addItem(_ context.Context, raw json.RawMessage) (any, error) 
 }
 
 // transition builds the handler of a tool that moves one item between states.
-func (h *handlers) transition(name string, op func(string, backlog.Ref) (backlog.Item, error)) mcpserver.Handler {
+func (h *handlers) transition(op func(string, backlog.Ref) (backlog.Item, error)) mcpserver.Handler {
 	return func(_ context.Context, raw json.RawMessage) (any, error) {
 		ref, err := refFrom(raw)
 		if err != nil {

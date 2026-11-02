@@ -2,8 +2,8 @@
 // <tool>_arguments.json and <tool>_output.json. The schemas are the contract the
 // server advertises; the handlers in transport/mcp must match them.
 //
-// go:embed cannot reach outside its own package tree, so the schemas are embedded
-// here, next to the files, and handed to mcpkit as an fs.FS.
+// The go:embed directive cannot reach outside its own package tree, so the
+// schemas are embedded here, next to the files, and handed to mcpkit as an fs.FS.
 package mcpschema
 
 import "embed"

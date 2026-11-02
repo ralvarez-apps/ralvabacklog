@@ -12,6 +12,7 @@ import (
 const contractExamples = "../../contracts/yaml/examples"
 
 func TestItemContractExamples(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob(filepath.Join(contractExamples, "item", "*.yaml"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no item examples found: %v", err)
@@ -19,6 +20,7 @@ func TestItemContractExamples(t *testing.T) {
 	for _, path := range files {
 		name := filepath.Base(path)
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			data, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
@@ -36,6 +38,7 @@ func TestItemContractExamples(t *testing.T) {
 }
 
 func TestProjectContractExamples(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob(filepath.Join(contractExamples, "project", "*.yaml"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no project examples found: %v", err)
@@ -43,6 +46,7 @@ func TestProjectContractExamples(t *testing.T) {
 	for _, path := range files {
 		name := filepath.Base(path)
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			data, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)

@@ -51,6 +51,7 @@ func initRepo(t *testing.T) (string, *git.Repository) {
 }
 
 func TestForFileOutsideRepo(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "x.md")
 	writeFile(t, file, "x")
 	d, err := ForFile(file)
@@ -63,6 +64,7 @@ func TestForFileOutsideRepo(t *testing.T) {
 }
 
 func TestForFileDatesFollowTheMove(t *testing.T) {
+	t.Parallel()
 	dir, repo := initRepo(t)
 	pending := filepath.Join(dir, "docs", "pending", "k7f3qz-x.md")
 	done := filepath.Join(dir, "docs", "done", "k7f3qz-x.md")
@@ -93,6 +95,7 @@ func TestForFileDatesFollowTheMove(t *testing.T) {
 }
 
 func TestForFileOldestAddWinsAfterReadd(t *testing.T) {
+	t.Parallel()
 	dir, repo := initRepo(t)
 	pending := filepath.Join(dir, "docs", "pending", "k7f3qz-x.md")
 	done := filepath.Join(dir, "docs", "done", "k7f3qz-x.md")
@@ -125,6 +128,7 @@ func TestForFileOldestAddWinsAfterReadd(t *testing.T) {
 }
 
 func TestForFileUncommittedInRepoWithHistory(t *testing.T) {
+	t.Parallel()
 	dir, repo := initRepo(t)
 	writeFile(t, filepath.Join(dir, "k7f3qz-x.md"), "x")
 	commitAt(t, repo, day(1))
@@ -141,6 +145,7 @@ func TestForFileUncommittedInRepoWithHistory(t *testing.T) {
 }
 
 func TestForFileRepoWithoutCommits(t *testing.T) {
+	t.Parallel()
 	dir, _ := initRepo(t)
 	file := filepath.Join(dir, "k7f3qz-x.md")
 	writeFile(t, file, "x")

@@ -9,9 +9,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ralvarezdev/ralvadocket/core/backlog"
 	"github.com/spf13/cobra"
 	"go.ralvarez.dev/termkit/output"
+
+	"github.com/ralvarezdev/ralvadocket/core/backlog"
 )
 
 // itemTable renders items as rows for the table output.
@@ -229,7 +230,8 @@ func (a *app) listCmd() *cobra.Command {
 	cmd.Flags().StringSliceVar(&priorities, "priority", nil, "priority filter: p0, p1, p2 or p3")
 	cmd.Flags().StringVar(&section, "section", "", "section filter")
 	cmd.Flags().StringVar(&topic, "topic", "", "topic filter")
-	cmd.Flags().BoolVar(&blocked, "blocked", false, "filter by blocked state: --blocked for blocked items, --blocked=false for unblocked")
+	cmd.Flags().
+		BoolVar(&blocked, "blocked", false, "filter by blocked state: --blocked for blocked items, --blocked=false for unblocked")
 	return cmd
 }
 
@@ -248,6 +250,7 @@ func (a *app) checkCmd() *cobra.Command {
 	}
 }
 
+//nolint:gocognit // one command wires the flags, the dry-run plan and the write; the guards are the behavior.
 func (a *app) migrateCmd() *cobra.Command {
 	var (
 		project string
@@ -280,11 +283,18 @@ func (a *app) migrateCmd() *cobra.Command {
 			if dryRun {
 				rows := make([]planRow, 0, len(items))
 				for _, mi := range items {
-					rows = append(rows, planRow{State: mi.State, Priority: mi.Priority, Section: mi.Section(), Title: mi.Title})
+					rows = append(
+						rows,
+						planRow{State: mi.State, Priority: mi.Priority, Section: mi.Section(), Title: mi.Title},
+					)
 				}
-				return a.printer.Print(cmd, rows, func(f *output.Formatter) {
-					_ = output.Render(f, rows, planTable)
-				})
+				var renderErr error
+				if err := a.printer.Print(cmd, rows, func(f *output.Formatter) {
+					renderErr = output.Render(f, rows, planTable)
+				}); err != nil {
+					return err
+				}
+				return renderErr
 			}
 			created, err := backlog.WriteMigration(a.root, slug, name, items)
 			if err != nil {

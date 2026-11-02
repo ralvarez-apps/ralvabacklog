@@ -51,19 +51,25 @@ func fixture(t *testing.T) string {
 	writeFile(t, root, "pending/aaaaaa-export-json.md", firstItem)
 	writeFile(t, root, "pending/bbbbbb-second.md", "---\ntitle: Second\npriority: p2\nsection: api\n---\n")
 	writeFile(t, root, "done/cccccc-third.md", "---\ntitle: Third\npriority: p0\nsection: ui\ntopics: [cli]\n---\n")
-	writeFile(t, root, "archive/dddddd-fourth.md", "---\ntitle: Fourth\npriority: p3\nsection: api\nblocked_by: [cccccc]\nresolution: dropped\n---\n")
+	writeFile(
+		t,
+		root,
+		"archive/dddddd-fourth.md",
+		"---\ntitle: Fourth\npriority: p3\nsection: api\nblocked_by: [cccccc]\nresolution: dropped\n---\n",
+	)
 	return root
 }
 
 func idsOf(items []Item) string {
 	ids := make([]string, len(items))
-	for i, it := range items {
-		ids[i] = it.ID
+	for i := range items {
+		ids[i] = items[i].ID
 	}
 	return strings.Join(ids, ",")
 }
 
 func TestListProjects(t *testing.T) {
+	t.Parallel()
 	projects, err := ListProjects(fixture(t))
 	if err != nil {
 		t.Fatal(err)
@@ -74,6 +80,7 @@ func TestListProjects(t *testing.T) {
 }
 
 func TestListItemsOrderAndDerivedFields(t *testing.T) {
+	t.Parallel()
 	items, err := ListItems(fixture(t), Filter{})
 	if err != nil {
 		t.Fatal(err)
@@ -100,6 +107,7 @@ func TestListItemsOrderAndDerivedFields(t *testing.T) {
 }
 
 func TestListItemsFilters(t *testing.T) {
+	t.Parallel()
 	root := fixture(t)
 	blocked := true
 	cases := []struct {
@@ -115,6 +123,7 @@ func TestListItemsFilters(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			items, err := ListItems(root, tc.f)
 			if err != nil {
 				t.Fatal(err)
@@ -127,6 +136,7 @@ func TestListItemsFilters(t *testing.T) {
 }
 
 func TestGetItem(t *testing.T) {
+	t.Parallel()
 	root := fixture(t)
 	it, err := GetItem(root, Ref{ID: "aaaaaa"})
 	if err != nil || it.Title != "Export backlog to JSON" || !it.Blocked {
@@ -144,6 +154,7 @@ func TestGetItem(t *testing.T) {
 }
 
 func TestGetItemDuplicateID(t *testing.T) {
+	t.Parallel()
 	root := fixture(t)
 	writeFile(t, root, "active/bbbbbb-copy.md", "---\ntitle: Copy\npriority: p2\nsection: api\n---\n")
 	if _, err := GetItem(root, Ref{ID: "bbbbbb"}); !errors.Is(err, ErrDuplicateID) {
@@ -152,6 +163,7 @@ func TestGetItemDuplicateID(t *testing.T) {
 }
 
 func TestMissingRootOrProject(t *testing.T) {
+	t.Parallel()
 	if _, err := ListProjects(filepath.Join(t.TempDir(), "nope")); !errors.Is(err, ErrRootNotFound) {
 		t.Fatalf("missing root: got %v", err)
 	}
@@ -165,12 +177,14 @@ func TestMissingRootOrProject(t *testing.T) {
 }
 
 func TestCheckValidBacklog(t *testing.T) {
+	t.Parallel()
 	if err := Check(fixture(t)); err != nil {
 		t.Fatalf("valid backlog rejected: %v", err)
 	}
 }
 
 func TestCheckReportsEachProblem(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		mutate func(root string)
@@ -180,19 +194,34 @@ func TestCheckReportsEachProblem(t *testing.T) {
 			writeFile(t, root, "pending/eeeeee-x.md", "---\ntitle: x\npriority: p2\nsection: nope\n---\n")
 		}, ErrUnknownSection},
 		{"unknown blocker", func(root string) {
-			writeFile(t, root, "pending/eeeeee-x.md", "---\ntitle: x\npriority: p2\nsection: api\nblocked_by: [ffffff]\n---\n")
+			writeFile(
+				t,
+				root,
+				"pending/eeeeee-x.md",
+				"---\ntitle: x\npriority: p2\nsection: api\nblocked_by: [ffffff]\n---\n",
+			)
 		}, ErrUnknownBlocker},
 		{"duplicate id", func(root string) {
 			writeFile(t, root, "active/bbbbbb-copy.md", "---\ntitle: x\npriority: p2\nsection: api\n---\n")
 		}, ErrDuplicateID},
 		{"status is forbidden", func(root string) {
-			writeFile(t, root, "pending/eeeeee-x.md", "---\ntitle: x\npriority: p2\nsection: api\nstatus: pending\n---\n")
+			writeFile(
+				t,
+				root,
+				"pending/eeeeee-x.md",
+				"---\ntitle: x\npriority: p2\nsection: api\nstatus: pending\n---\n",
+			)
 		}, ErrInvalidFrontmatter},
 		{"bad file name", func(root string) {
 			writeFile(t, root, "pending/X-bad.md", "---\ntitle: x\npriority: p2\nsection: api\n---\n")
 		}, ErrInvalidFrontmatter},
 		{"resolution outside archive", func(root string) {
-			writeFile(t, root, "pending/eeeeee-x.md", "---\ntitle: x\npriority: p2\nsection: api\nresolution: dropped\n---\n")
+			writeFile(
+				t,
+				root,
+				"pending/eeeeee-x.md",
+				"---\ntitle: x\npriority: p2\nsection: api\nresolution: dropped\n---\n",
+			)
 		}, ErrInvalidFrontmatter},
 		{"stray file in root", func(root string) {
 			writeFile(t, root, "notes.md", "not an item")
@@ -200,6 +229,7 @@ func TestCheckReportsEachProblem(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			root := fixture(t)
 			tc.mutate(root)
 			err := Check(root)
@@ -214,13 +244,18 @@ func TestCheckReportsEachProblem(t *testing.T) {
 }
 
 func TestAddCreatesPendingItem(t *testing.T) {
+	t.Parallel()
 	root := fixture(t)
 	const body = "Created body.\n"
-	it, err := Add(root, NewItem{Title: "Export backlog to JSON", Priority: P2, Section: "api", Topics: []string{"export"}, Body: body})
+	it, err := Add(
+		root,
+		NewItem{Title: "Export backlog to JSON", Priority: P2, Section: "api", Topics: []string{"export"}, Body: body},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if it.State != StatePending || !strings.HasSuffix(it.Path, "-export-backlog-to-json.md") || !strings.HasPrefix(it.Path, "pending/") {
+	if it.State != StatePending || !strings.HasSuffix(it.Path, "-export-backlog-to-json.md") ||
+		!strings.HasPrefix(it.Path, "pending/") {
 		t.Fatalf("unexpected item: %+v", it)
 	}
 	if got := readFile(t, root, it.Path); !strings.HasSuffix(got, "\n"+body) {
@@ -232,6 +267,7 @@ func TestAddCreatesPendingItem(t *testing.T) {
 }
 
 func TestAddRejectsInvalidInput(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		in   NewItem
@@ -240,10 +276,15 @@ func TestAddRejectsInvalidInput(t *testing.T) {
 		{"unknown section", NewItem{Title: "x", Priority: P2, Section: "nope"}, ErrUnknownSection},
 		{"bad priority", NewItem{Title: "x", Priority: "p9", Section: "api"}, ErrInvalidFrontmatter},
 		{"empty title", NewItem{Title: "", Priority: P2, Section: "api"}, ErrInvalidFrontmatter},
-		{"unknown blocker", NewItem{Title: "x", Priority: P2, Section: "api", BlockedBy: []string{"ffffff"}}, ErrUnknownBlocker},
+		{
+			"unknown blocker",
+			NewItem{Title: "x", Priority: P2, Section: "api", BlockedBy: []string{"ffffff"}},
+			ErrUnknownBlocker,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			root := fixture(t)
 			if _, err := Add(root, tc.in); !errors.Is(err, tc.want) {
 				t.Fatalf("got %v, want %v", err, tc.want)
@@ -260,6 +301,7 @@ func TestAddRejectsInvalidInput(t *testing.T) {
 }
 
 func TestTransitions(t *testing.T) {
+	t.Parallel()
 	root := fixture(t)
 	ref := Ref{ID: "aaaaaa"}
 	original := firstItem
@@ -335,12 +377,14 @@ func TestTransitions(t *testing.T) {
 }
 
 func TestTransitionUnknownItem(t *testing.T) {
+	t.Parallel()
 	if _, err := Start(fixture(t), Ref{ID: "zzzzzz"}); !errors.Is(err, ErrItemNotFound) {
 		t.Fatalf("got %v, want ErrItemNotFound", err)
 	}
 }
 
 func TestSetKeepsBodyAndValidates(t *testing.T) {
+	t.Parallel()
 	root := fixture(t)
 	p0 := P0
 	topics := []string{"a", "b"}
@@ -348,7 +392,8 @@ func TestSetKeepsBodyAndValidates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if it.Priority != P0 || strings.Join(it.Topics, ",") != "a,b" || it.Body != "First body.\n" || it.State != StatePending {
+	if it.Priority != P0 || strings.Join(it.Topics, ",") != "a,b" || it.Body != "First body.\n" ||
+		it.State != StatePending {
 		t.Fatalf("unexpected item after Set: %+v", it)
 	}
 
@@ -362,6 +407,7 @@ func TestSetKeepsBodyAndValidates(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // it shortens the package's lock timing for its own run.
 func TestWritesWaitForTheLock(t *testing.T) {
 	prevTimeout, prevPoll := lockTimeout, lockPoll
 	t.Cleanup(func() { lockTimeout, lockPoll = prevTimeout, prevPoll })
@@ -382,7 +428,14 @@ func TestWritesWaitForTheLock(t *testing.T) {
 }
 
 func TestAddRequiresExistingRoot(t *testing.T) {
-	if _, err := Add(filepath.Join(t.TempDir(), "nope"), NewItem{Title: "x", Priority: P2, Section: "api"}); !errors.Is(err, ErrRootNotFound) {
+	t.Parallel()
+	if _, err := Add(
+		filepath.Join(t.TempDir(), "nope"),
+		NewItem{Title: "x", Priority: P2, Section: "api"},
+	); !errors.Is(
+		err,
+		ErrRootNotFound,
+	) {
 		t.Fatalf("got %v, want ErrRootNotFound", err)
 	}
 }

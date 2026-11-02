@@ -27,6 +27,7 @@ const legacyList = `# finance-platform-bus backlog
 `
 
 func TestParseListStatesPrioritiesAndTopics(t *testing.T) {
+	t.Parallel()
 	items, err := ParseList(legacyList)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +40,8 @@ func TestParseListStatesPrioritiesAndTopics(t *testing.T) {
 		t.Fatalf("doing item: %+v", relay)
 	}
 	deploy := items[1]
-	if deploy.State != StatePending || deploy.Priority != P2 || deploy.Title != "Deploy the bus features per environment" {
+	if deploy.State != StatePending || deploy.Priority != P2 ||
+		deploy.Title != "Deploy the bus features per environment" {
 		t.Fatalf("next item: %+v", deploy)
 	}
 	if !strings.Contains(deploy.Body, "change: [fresh windows]") {
@@ -60,6 +62,7 @@ func TestParseListStatesPrioritiesAndTopics(t *testing.T) {
 }
 
 func TestParseListRejectsBadInput(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"item before a section": "- [ ] orphan  P2\n",
 		"unknown section":       "## Whenever\n\n- [ ] x  P2\n",
@@ -67,6 +70,7 @@ func TestParseListRejectsBadInput(t *testing.T) {
 	}
 	for name, src := range cases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			if _, err := ParseList(src); err == nil {
 				t.Fatal("ParseList accepted bad input")
 			}
@@ -75,6 +79,7 @@ func TestParseListRejectsBadInput(t *testing.T) {
 }
 
 func TestWriteMigrationCreatesAValidBacklog(t *testing.T) {
+	t.Parallel()
 	items, err := ParseList(legacyList)
 	if err != nil {
 		t.Fatal(err)
@@ -110,6 +115,7 @@ func TestWriteMigrationCreatesAValidBacklog(t *testing.T) {
 }
 
 func TestWriteMigrationRefusesANonEmptyRoot(t *testing.T) {
+	t.Parallel()
 	items, err := ParseList(legacyList)
 	if err != nil {
 		t.Fatal(err)
@@ -121,6 +127,7 @@ func TestWriteMigrationRefusesANonEmptyRoot(t *testing.T) {
 }
 
 func TestCheckFlagsAStrayEntryWithItsType(t *testing.T) {
+	t.Parallel()
 	root := newBacklog(t)
 	writeFile(t, root, "notes.md", "stray")
 	if err := Check(root); !errors.Is(err, ErrUnexpectedEntry) {
@@ -129,6 +136,7 @@ func TestCheckFlagsAStrayEntryWithItsType(t *testing.T) {
 }
 
 func TestParseListLaterIsPending(t *testing.T) {
+	t.Parallel()
 	items, err := ParseList("## Later\n\n- [ ] Someday item  #ops  P3\n")
 	if err != nil {
 		t.Fatal(err)
@@ -139,6 +147,7 @@ func TestParseListLaterIsPending(t *testing.T) {
 }
 
 func TestParseListWrappedLineIsBodyNotTitle(t *testing.T) {
+	t.Parallel()
 	src := "## Later\n\n" +
 		"- [ ] One module host: move the imports  #ralvadocket\n" +
 		"  queue R153 decides the host  P3\n" +
@@ -164,6 +173,7 @@ func TestParseListWrappedLineIsBodyNotTitle(t *testing.T) {
 }
 
 func TestParseListMultiLineItemKeepsSubBulletsInBody(t *testing.T) {
+	t.Parallel()
 	src := "## Next\n\n" +
 		"- [ ] Ship the portal  #web  P1\n" +
 		"  The portal needs the list view first.\n" +
@@ -192,6 +202,7 @@ func TestParseListMultiLineItemKeepsSubBulletsInBody(t *testing.T) {
 }
 
 func TestParseListTokensAndTitleFirstLine(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		line     string
 		title    string
@@ -209,6 +220,7 @@ func TestParseListTokensAndTitleFirstLine(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.line, func(t *testing.T) {
+			t.Parallel()
 			items, err := ParseList("## Next\n\n" + c.line + "\n")
 			if err != nil {
 				t.Fatal(err)
@@ -231,6 +243,7 @@ func TestParseListTokensAndTitleFirstLine(t *testing.T) {
 }
 
 func TestListStateMapsCommonHeadings(t *testing.T) {
+	t.Parallel()
 	cases := map[string]State{
 		"Doing":                         StateActive,
 		"Next":                          StatePending,

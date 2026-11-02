@@ -83,10 +83,16 @@ func Archive(root string, ref Ref) (Item, error) {
 
 // Drop archives an item and sets resolution: dropped. An item already in archive/ cannot be dropped.
 func Drop(root string, ref Ref) (Item, error) {
-	return transition(root, ref, []State{StatePending, StateActive, StateDone}, StateArchive, func(fm *itemFrontmatter) error {
-		fm.Resolution = resolutionDropped
-		return nil
-	})
+	return transition(
+		root,
+		ref,
+		[]State{StatePending, StateActive, StateDone},
+		StateArchive,
+		func(fm *itemFrontmatter) error {
+			fm.Resolution = resolutionDropped
+			return nil
+		},
+	)
 }
 
 // Set changes frontmatter fields without moving the file. The body is kept verbatim.
@@ -100,6 +106,8 @@ func Set(root string, ref Ref, p Patch) (Item, error) {
 // transition loads one item under the write lock and checks that its state is in
 // from. It applies mutate, then moves the file to `to` unless `to` is empty.
 // A pure rename keeps the file's bytes; a frontmatter change rewrites the file first.
+//
+//nolint:gocognit,nestif // one transition walks the four guards and the move; the guards are the point.
 func transition(root string, ref Ref, from []State, to State, mutate func(*itemFrontmatter) error) (Item, error) {
 	var out Item
 	err := withWriteLock(root, func(proj Project, entries []entry, states map[string]State) error {
@@ -117,11 +125,11 @@ func transition(root string, ref Ref, from []State, to State, mutate func(*itemF
 			}
 			src, body, err := splitFrontmatter(string(data))
 			if err != nil {
-				return fmt.Errorf("%w: %s: %v", ErrInvalidFrontmatter, e.rel, err)
+				return fmt.Errorf("%w: %s: %w", ErrInvalidFrontmatter, e.rel, err)
 			}
 			fm, err := decodeItem(src)
 			if err != nil {
-				return fmt.Errorf("%w: %s: %v", ErrInvalidFrontmatter, e.rel, err)
+				return fmt.Errorf("%w: %s: %w", ErrInvalidFrontmatter, e.rel, err)
 			}
 			if err := mutate(&fm); err != nil {
 				return err
@@ -184,7 +192,7 @@ func withWriteLock(root string, fn func(proj Project, entries []entry, states ma
 // checkFrontmatter applies the rules that need project.md and the other items.
 func checkFrontmatter(fm itemFrontmatter, proj Project, states map[string]State) error {
 	if err := fm.validate(); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidFrontmatter, err)
+		return fmt.Errorf("%w: %w", ErrInvalidFrontmatter, err)
 	}
 	if !slices.Contains(proj.Sections, fm.Section) {
 		return fmt.Errorf("%w: %q", ErrUnknownSection, fm.Section)
@@ -215,10 +223,17 @@ func applyPatch(fm *itemFrontmatter, p Patch) {
 	}
 }
 
+// permDir and permFile are the modes of the folders and files the backlog
+// writes: private to the user, since the tree is a checkout only git shares.
+const (
+	permDir  = 0o750
+	permFile = 0o600
+)
+
 // moveEntry renames an item file into the folder of state `to`.
 func moveEntry(root string, e entry, to State) (entry, error) {
 	dir := filepath.Join(root, dirOf(to))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, permDir); err != nil {
 		return entry{}, err
 	}
 	name := filepath.Base(e.path)
@@ -231,10 +246,10 @@ func moveEntry(root string, e entry, to State) (entry, error) {
 
 // createExclusive writes a new file. It fails with fs.ErrExist if the file already exists.
 func createExclusive(path, content string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), permDir); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, permFile)
 	if err != nil {
 		return err
 	}
@@ -248,7 +263,7 @@ func createExclusive(path, content string) error {
 // writeAtomic replaces path with content through a temporary file in the same folder.
 func writeAtomic(path, content string) error {
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(tmp, []byte(content), permFile); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)

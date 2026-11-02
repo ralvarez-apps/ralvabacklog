@@ -7,6 +7,7 @@ import (
 )
 
 func TestSplitFrontmatter(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, doc, wantFM, wantBody string
 		wantErr                     bool
@@ -19,6 +20,7 @@ func TestSplitFrontmatter(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			fm, body, err := splitFrontmatter(tc.doc)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("err = %v, wantErr %v", err, tc.wantErr)
@@ -34,6 +36,7 @@ func TestSplitFrontmatter(t *testing.T) {
 }
 
 func TestDecodeItemRejectsForbiddenKeys(t *testing.T) {
+	t.Parallel()
 	for _, src := range []string{
 		"title: a\npriority: p2\nsection: api\nstatus: pending\n",
 		"title: a\npriority: p2\nsection: api\ncreated_at: 2026-11-01\n",
@@ -45,6 +48,7 @@ func TestDecodeItemRejectsForbiddenKeys(t *testing.T) {
 }
 
 func TestItemFrontmatterValidate(t *testing.T) {
+	t.Parallel()
 	valid := itemFrontmatter{Title: "t", Priority: P2, Section: "api"}
 	cases := []struct {
 		name    string
@@ -64,6 +68,7 @@ func TestItemFrontmatterValidate(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			fm := valid
 			tc.mutate(&fm)
 			if err := fm.validate(); (err != nil) != tc.wantErr {
@@ -74,6 +79,7 @@ func TestItemFrontmatterValidate(t *testing.T) {
 }
 
 func TestRenderItemRoundTrip(t *testing.T) {
+	t.Parallel()
 	fm := itemFrontmatter{
 		Title:     "Export backlog: JSON",
 		Priority:  P1,
@@ -93,7 +99,8 @@ func TestRenderItemRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if body != "Body text\n" || got.Title != fm.Title || got.Priority != fm.Priority || !strings.Contains(src, "blocked_by") {
+	if body != "Body text\n" || got.Title != fm.Title || got.Priority != fm.Priority ||
+		!strings.Contains(src, "blocked_by") {
 		t.Fatalf("round trip lost data: body=%q got=%+v", body, got)
 	}
 	if got.Resolution != "" || len(got.Related) != 0 {
@@ -102,6 +109,7 @@ func TestRenderItemRoundTrip(t *testing.T) {
 }
 
 func TestProjectFrontmatterValidate(t *testing.T) {
+	t.Parallel()
 	ok := projectFrontmatter{Slug: "ralvadeck", Name: "Ralvadeck", Sections: []string{"api", "ui"}}
 	if err := ok.validate(); err != nil {
 		t.Fatalf("valid project rejected: %v", err)
@@ -120,6 +128,7 @@ func TestProjectFrontmatterValidate(t *testing.T) {
 }
 
 func TestDecodeStrictEmptyDocument(t *testing.T) {
+	t.Parallel()
 	var fm itemFrontmatter
 	if err := decodeStrict("", &fm); err != nil {
 		t.Fatalf("empty document should decode to zero value, got %v", err)

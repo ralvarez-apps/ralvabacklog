@@ -45,16 +45,28 @@ func newRoot(t *testing.T) string {
 }
 
 // rdk runs the CLI and returns the exit code and what it wrote.
-func rdk(t *testing.T, args ...string) (int, string, string) {
+func rdk(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	code := run(args, &out, &errOut)
+	code = run(args, &out, &errOut)
 	return code, out.String(), errOut.String()
 }
 
 func TestAddAndListAsJSON(t *testing.T) {
 	root := newRoot(t)
-	code, out, errOut := rdk(t, "add", "Export backlog to JSON", "--section", "api", "--topic", "export", "--root", root, "--output", "json")
+	code, out, errOut := rdk(
+		t,
+		"add",
+		"Export backlog to JSON",
+		"--section",
+		"api",
+		"--topic",
+		"export",
+		"--root",
+		root,
+		"--output",
+		"json",
+	)
 	if code != exitOK {
 		t.Fatalf("add exit = %d, stderr = %s", code, errOut)
 	}
@@ -110,7 +122,10 @@ func TestTransitionConflictAndCheck(t *testing.T) {
 	if code != exitOK {
 		t.Fatalf("add exit = %d", code)
 	}
-	id := strings.Split(strings.Split(out, `"id": "`)[1], `"`)[0]
+	id, errStr, ok := strings.Cut(strings.Split(out, `"id": "`)[1], `"`)
+	if !ok {
+		t.Fatalf("add output has no id: %s (%s)", out, errStr)
+	}
 
 	if code, _, _ := rdk(t, "start", id, "--root", root); code != exitOK {
 		t.Fatalf("first start exit = %d", code)
@@ -133,7 +148,10 @@ func TestTransitionConflictAndCheck(t *testing.T) {
 func TestSetChangesFields(t *testing.T) {
 	root := newRoot(t)
 	_, out, _ := rdk(t, "add", "First", "--section", "api", "--root", root, "--output", "json")
-	id := strings.Split(strings.Split(out, `"id": "`)[1], `"`)[0]
+	id, errStr, ok := strings.Cut(strings.Split(out, `"id": "`)[1], `"`)
+	if !ok {
+		t.Fatalf("add output has no id: %s (%s)", out, errStr)
+	}
 	if code, _, errOut := rdk(t, "set", id, "--priority", "p0", "--section", "ui", "--root", root); code != exitOK {
 		t.Fatalf("set exit = %d: %s", code, errOut)
 	}

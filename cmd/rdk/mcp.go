@@ -11,8 +11,9 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
-	rdkmcp "github.com/ralvarezdev/ralvadocket/transport/mcp"
 	"go.ralvarez.dev/mcpkit/mcpconfig"
+
+	rdkmcp "github.com/ralvarezdev/ralvadocket/transport/mcp"
 )
 
 // mcpCmd serves the backlog over MCP, or writes the server into a client's
@@ -21,7 +22,7 @@ import (
 func (a *app) mcpCmd() *cobra.Command {
 	var readOnly bool
 	cmd := &cobra.Command{
-		Use:   "mcp",
+		Use:   mcpCommandName,
 		Short: "Serve the backlog over MCP on stdio",
 		Long: `Serve the backlog over the Model Context Protocol on stdio.
 
@@ -114,7 +115,7 @@ func clientTools(forFlag string) []mcpconfig.Tool {
 // serverCommand is the command a client runs to start this server.
 func serverCommand(readOnly bool) []string {
 	if readOnly {
-		return []string{"rdk", "mcp", "--read-only"}
+		return []string{commandName, mcpCommandName, "--read-only"}
 	}
-	return []string{"rdk", "mcp"}
+	return []string{commandName, mcpCommandName}
 }

@@ -27,7 +27,7 @@ type MigrationItem struct {
 }
 
 var (
-	listItemPattern = regexp.MustCompile(`^- \[( |x|X)\] (.+)$`)
+	listItemPattern = regexp.MustCompile(`^- \[([ xX])\] (.+)$`)
 	priorityToken   = regexp.MustCompile(`^#?P([0-3])$`)
 	topicToken      = regexp.MustCompile(`^#([A-Za-z0-9][A-Za-z0-9-]*)$`)
 	doneSuffix      = regexp.MustCompile(`\s+—\s+done\s+\d{4}-\d{2}-\d{2}$`)
@@ -40,6 +40,8 @@ var (
 // priority and topic tokens (see parseListItem). The indented lines after it, with
 // the blank lines between them, are the body: they are kept verbatim, dedented by
 // their common indent. A line that is neither indented nor blank ends the item.
+//
+//nolint:gocognit // the parser is one pass over the headings and items; splitting it would spread the state.
 func ParseList(src string) ([]MigrationItem, error) {
 	var items []MigrationItem
 	var state State
@@ -58,7 +60,7 @@ func ParseList(src string) ([]MigrationItem, error) {
 		cur = nil
 		return nil
 	}
-	for _, line := range strings.Split(src, "\n") {
+	for line := range strings.SplitSeq(src, "\n") {
 		if heading, ok := strings.CutPrefix(line, "## "); ok {
 			if err := flush(); err != nil {
 				return nil, err
@@ -149,7 +151,10 @@ func (d *listDraft) body() string {
 // Done and Closed are done; Dropped is archived.
 func listState(heading string) (State, error) {
 	word := strings.ToLower(strings.TrimSpace(heading))
-	if i := strings.IndexFunc(word, func(r rune) bool { return r == ' ' || r == '\t' || r == '—' || r == '(' }); i >= 0 {
+	if i := strings.IndexFunc(
+		word,
+		func(r rune) bool { return r == ' ' || r == '\t' || r == '—' || r == '(' },
+	); i >= 0 {
 		word = word[:i]
 	}
 	switch word {
@@ -162,7 +167,10 @@ func listState(heading string) (State, error) {
 	case "dropped":
 		return StateArchive, nil
 	}
-	return "", fmt.Errorf("backlog: unknown list section %q (want Doing, Next, Later, Someday, Done, Closed or Dropped)", heading)
+	return "", fmt.Errorf(
+		"backlog: unknown list section %q (want Doing, Next, Later, Someday, Done, Closed or Dropped)",
+		heading,
+	)
 }
 
 // parseListItem reads the title, priority and topics from the first line of an item.
@@ -196,7 +204,7 @@ func parseListItem(head string, state State) (MigrationItem, error) {
 }
 
 // topicName returns the topic a "#name" token names. Letters are case-folded to
-// lowercase. Numbers and hex colours (#8, #007085) and priority tokens are not topics.
+// lowercase. Numbers and hex colors (#8, #007085) and priority tokens are not topics.
 func topicName(tok string) (string, bool) {
 	m := topicToken.FindStringSubmatch(tok)
 	if m == nil || priorityToken.MatchString(tok) || isNumericOrHex(m[1]) {
@@ -205,7 +213,7 @@ func topicName(tok string) (string, bool) {
 	return strings.ToLower(m[1]), true
 }
 
-// isNumericOrHex reports whether s is all digits, or only hex digits of a colour
+// isNumericOrHex reports whether s is all digits, or only hex digits of a color
 // length (3, 4, 6 or 8).
 func isNumericOrHex(s string) bool {
 	if strings.Trim(s, "0123456789") == "" {
@@ -226,14 +234,14 @@ func isNumericOrHex(s string) bool {
 // It refuses a root that already holds a project or items. A migrated item takes
 // its section from its first topic; items without topics go to "unsorted".
 // Bodies are copied as they are, so relative links in them are not rewritten.
-func WriteMigration(root string, slug, name string, items []MigrationItem) ([]Item, error) {
+func WriteMigration(root, slug, name string, items []MigrationItem) ([]Item, error) {
 	if err := ensureEmptyRoot(root); err != nil {
 		return nil, err
 	}
 	sections := migrationSections(items)
 	pf := projectFrontmatter{Slug: slug, Name: name, Sections: sections}
 	if err := pf.validate(); err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidFrontmatter, err)
+		return nil, fmt.Errorf("%w: %w", ErrInvalidFrontmatter, err)
 	}
 	if err := writeProject(root, pf); err != nil {
 		return nil, err

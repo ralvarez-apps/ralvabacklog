@@ -10,8 +10,9 @@ package mcp
 import (
 	"log/slog"
 
-	mcpschema "github.com/ralvarezdev/ralvadocket/contracts/mcp"
 	"go.ralvarez.dev/mcpkit/mcpserver"
+
+	mcpschema "github.com/ralvarezdev/ralvadocket/contracts/mcp"
 )
 
 // serverName is the implementation name advertised at initialize.

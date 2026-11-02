@@ -23,7 +23,7 @@ func acquireLock(root string) (func(), error) {
 	path := filepath.Join(root, lockFile)
 	deadline := time.Now().Add(lockTimeout)
 	for {
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, permFile)
 		if err == nil {
 			_ = f.Close()
 			return func() { _ = os.Remove(path) }, nil

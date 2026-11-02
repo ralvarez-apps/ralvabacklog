@@ -8,10 +8,11 @@ import (
 	"io"
 	"os"
 
-	"github.com/ralvarezdev/ralvadocket/core/backlog"
 	"github.com/spf13/cobra"
 	"go.ralvarez.dev/corekit"
 	"go.ralvarez.dev/termkit/cli"
+
+	"github.com/ralvarezdev/ralvadocket/core/backlog"
 )
 
 // Exit codes. Scripts can branch on them; the message goes to stderr.
@@ -25,7 +26,14 @@ const (
 	exitUnavailable = 6 // lock held, or the commit could not be made
 )
 
-const defaultRoot = "docs/backlog"
+const (
+	defaultRoot = "docs/backlog"
+	// commandName is the program name, as cobra shows it and clients run it.
+	commandName = "rdk"
+	// mcpCommandName is the subcommand that serves MCP and the one install
+	// registers in a client's config.
+	mcpCommandName = "mcp"
+)
 
 // usageError marks a bad invocation, so the exit code is 2 and not a data error.
 type usageError struct{ err error }
@@ -47,8 +55,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	root.SetErr(stderr)
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(stderr, "rdk:", err)
-		var usage usageError
-		if errors.As(err, &usage) {
+		//nolint:errcheck // AsType returns the match and the boolean; the boolean is the check.
+		if _, ok := errors.AsType[usageError](err); ok {
 			fmt.Fprintln(stderr, "Run 'rdk --help' for usage.")
 		}
 		return exitCode(err)
@@ -58,12 +66,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 // exitCode maps an error to its exit code.
 func exitCode(err error) int {
-	var usage usageError
-	if errors.As(err, &usage) {
+	//nolint:errcheck // AsType returns the match and the boolean; the boolean is the check.
+	if _, ok := errors.AsType[usageError](err); ok {
 		return exitUsage
 	}
-	var commit commitError
-	if errors.As(err, &commit) {
+	//nolint:errcheck // AsType returns the match and the boolean; the boolean is the check.
+	if _, ok := errors.AsType[commitError](err); ok {
 		return exitUnavailable
 	}
 	kind, ok := corekit.KindOf(backlog.Classify(err))
@@ -101,7 +109,7 @@ func newRootCmd() *cobra.Command {
 		envRoot = defaultRoot
 	}
 	root := &cobra.Command{
-		Use:           "rdk",
+		Use:           commandName,
 		Short:         "Manage the per-item markdown backlog of a repo",
 		SilenceUsage:  true,
 		SilenceErrors: true,

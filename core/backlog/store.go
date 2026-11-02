@@ -74,16 +74,16 @@ func readProject(root string) (Project, error) {
 	}
 	src, _, err := splitFrontmatter(string(data))
 	if err != nil {
-		return Project{}, fmt.Errorf("%w: %s: %v", ErrInvalidFrontmatter, projectFile, err)
+		return Project{}, fmt.Errorf("%w: %s: %w", ErrInvalidFrontmatter, projectFile, err)
 	}
 	var pf projectFrontmatter
 	if err := decodeStrict(src, &pf); err != nil {
-		return Project{}, fmt.Errorf("%w: %s: %v", ErrInvalidFrontmatter, projectFile, err)
+		return Project{}, fmt.Errorf("%w: %s: %w", ErrInvalidFrontmatter, projectFile, err)
 	}
 	if err := pf.validate(); err != nil {
-		return Project{}, fmt.Errorf("%w: %s: %v", ErrInvalidFrontmatter, projectFile, err)
+		return Project{}, fmt.Errorf("%w: %s: %w", ErrInvalidFrontmatter, projectFile, err)
 	}
-	return Project{Slug: pf.Slug, Name: pf.Name, Sections: pf.Sections}, nil
+	return Project(pf), nil
 }
 
 // listEntries finds every item file by name, without reading its content.
@@ -134,14 +134,14 @@ func readItem(e entry, project string) (Item, error) {
 	}
 	src, body, err := splitFrontmatter(string(data))
 	if err != nil {
-		return Item{}, fmt.Errorf("%w: %s: %v", ErrInvalidFrontmatter, e.rel, err)
+		return Item{}, fmt.Errorf("%w: %s: %w", ErrInvalidFrontmatter, e.rel, err)
 	}
 	fm, err := decodeItem(src)
 	if err != nil {
-		return Item{}, fmt.Errorf("%w: %s: %v", ErrInvalidFrontmatter, e.rel, err)
+		return Item{}, fmt.Errorf("%w: %s: %w", ErrInvalidFrontmatter, e.rel, err)
 	}
 	if err := fm.validate(); err != nil {
-		return Item{}, fmt.Errorf("%w: %s: %v", ErrInvalidFrontmatter, e.rel, err)
+		return Item{}, fmt.Errorf("%w: %s: %w", ErrInvalidFrontmatter, e.rel, err)
 	}
 	return fm.toItem(e.id, project, e.state, e.rel, body), nil
 }

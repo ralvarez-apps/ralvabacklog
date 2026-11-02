@@ -7,6 +7,7 @@ import (
 )
 
 func TestIDAlphabet(t *testing.T) {
+	t.Parallel()
 	oneChar := regexp.MustCompile(`^[0-9a-hjkmnp-tv-z]$`)
 	if len(idAlphabet) != 32 {
 		t.Fatalf("alphabet has %d symbols, want 32", len(idAlphabet))
@@ -24,6 +25,7 @@ func TestIDAlphabet(t *testing.T) {
 }
 
 func TestNewIDShape(t *testing.T) {
+	t.Parallel()
 	seen := make(map[string]bool)
 	for range 200 {
 		id, err := newID()
@@ -41,6 +43,7 @@ func TestNewIDShape(t *testing.T) {
 }
 
 func TestSlugify(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"Export backlog to JSON": "export-backlog-to-json",
 		"  ¡Hola!!  ":            "hola",
@@ -62,6 +65,7 @@ func TestSlugify(t *testing.T) {
 }
 
 func TestFileNamePattern(t *testing.T) {
+	t.Parallel()
 	valid := []string{"k7f3qz-export-backlog.md", "aaaaaa-a.md"}
 	invalid := []string{"007-export.md", "k7i3qz-x.md", "k7f3qz-X.md", "k7f3qz-x.txt", "k7f3qz.md"}
 	for _, name := range valid {

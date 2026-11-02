@@ -99,6 +99,7 @@ func toolNames(t *testing.T, cs *sdk.ClientSession) []string {
 }
 
 func TestToolsByMode(t *testing.T) {
+	t.Parallel()
 	root := newRoot(t)
 	full := toolNames(t, connect(t, Options{Root: root}))
 	if !slices.Equal(full, sorted(slices.Concat(readToolNames, writeToolNames))) {
@@ -111,6 +112,7 @@ func TestToolsByMode(t *testing.T) {
 }
 
 func TestReadTools(t *testing.T) {
+	t.Parallel()
 	cs := connect(t, Options{Root: newRoot(t)})
 
 	var items []map[string]any
@@ -139,6 +141,7 @@ func TestReadTools(t *testing.T) {
 }
 
 func TestWriteToolsChangeTheBacklog(t *testing.T) {
+	t.Parallel()
 	cs := connect(t, Options{Root: newRoot(t)})
 
 	var added map[string]any
@@ -162,6 +165,7 @@ func TestWriteToolsChangeTheBacklog(t *testing.T) {
 }
 
 func TestLibraryErrorsReachTheAgentAsSafeText(t *testing.T) {
+	t.Parallel()
 	root := newRoot(t)
 	cs := connect(t, Options{Root: root})
 
@@ -184,6 +188,7 @@ func TestLibraryErrorsReachTheAgentAsSafeText(t *testing.T) {
 }
 
 func TestArgumentsAreValidatedBeforeTheLibrary(t *testing.T) {
+	t.Parallel()
 	cs := connect(t, Options{Root: newRoot(t)})
 
 	if res := call(t, cs, "list_items", map[string]any{"states": []string{"later"}}); !res.IsError {
@@ -195,6 +200,7 @@ func TestArgumentsAreValidatedBeforeTheLibrary(t *testing.T) {
 }
 
 func TestReadOnlyServerHasNoWriteTools(t *testing.T) {
+	t.Parallel()
 	cs := connect(t, Options{Root: newRoot(t), ReadOnly: true})
 	res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{
 		Name:      "add_item",

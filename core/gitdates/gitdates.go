@@ -132,7 +132,12 @@ func fileChanges(c *object.Commit) ([]fileChange, error) {
 	if err != nil {
 		return nil, err
 	}
-	changes, err := object.DiffTreeWithOptions(context.Background(), parentTree, tree, &object.DiffTreeOptions{DetectRenames: true})
+	changes, err := object.DiffTreeWithOptions(
+		context.Background(),
+		parentTree,
+		tree,
+		&object.DiffTreeOptions{DetectRenames: true},
+	)
 	if err != nil {
 		return nil, err
 	}
