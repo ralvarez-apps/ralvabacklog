@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	rdkmcp "github.com/ralvarezdev/ralvadocket/transport/mcp"
+	"go.ralvarez.dev/mcpkit/mcpconfig"
 )
 
 // mcpCmd serves the backlog over MCP, or writes the server into a client's
@@ -81,8 +82,8 @@ under (rdk by default).`,
 			if err != nil {
 				return fmt.Errorf("get working directory: %w", err)
 			}
-			paths, err := rdkmcp.Install(rdkmcp.InstallOptions{
-				Dir: dir, Name: name, ReadOnly: readOnly, Tools: tools,
+			paths, err := mcpconfig.Install(dir, clientTools(tools), mcpconfig.Server{
+				Name: name, Command: serverCommand(readOnly),
 			})
 			if err != nil {
 				return usageError{err: err}
@@ -91,8 +92,29 @@ under (rdk by default).`,
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&tools, "for", rdkmcp.ToolAll, "tools to configure: claude-code, opencode or all")
+	cmd.Flags().StringVar(&tools, "for", "all", "tools to configure: claude-code, opencode or all")
 	cmd.Flags().StringVar(&name, "name", "rdk", "key the server is registered under")
 	cmd.Flags().BoolVar(&readOnly, "read-only", false, "register the server with --read-only")
 	return cmd
+}
+
+// clientTools maps --for to the configs to write; an unknown value means both,
+// as the flag's help says.
+func clientTools(forFlag string) []mcpconfig.Tool {
+	switch forFlag {
+	case string(mcpconfig.ClaudeCode):
+		return []mcpconfig.Tool{mcpconfig.ClaudeCode}
+	case string(mcpconfig.OpenCode):
+		return []mcpconfig.Tool{mcpconfig.OpenCode}
+	default:
+		return []mcpconfig.Tool{mcpconfig.ClaudeCode, mcpconfig.OpenCode}
+	}
+}
+
+// serverCommand is the command a client runs to start this server.
+func serverCommand(readOnly bool) []string {
+	if readOnly {
+		return []string{"rdk", "mcp", "--read-only"}
+	}
+	return []string{"rdk", "mcp"}
 }

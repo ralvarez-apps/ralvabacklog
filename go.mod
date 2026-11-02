@@ -11,6 +11,7 @@ require (
 	go.ralvarez.dev/corekit v0.5.0
 	go.ralvarez.dev/ginkit v0.18.0
 	go.ralvarez.dev/mcpkit v0.10.0
+	go.ralvarez.dev/mcpkit/mcpconfig v0.1.1
 	go.ralvarez.dev/restkit v0.18.1
 	go.ralvarez.dev/sqlitekit v0.2.0
 	go.ralvarez.dev/termkit v0.66.0
