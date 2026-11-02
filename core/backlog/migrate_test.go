@@ -138,7 +138,7 @@ func TestParseListLaterIsPending(t *testing.T) {
 	}
 }
 
-func TestParseListWrappedTitleKeepsItsTags(t *testing.T) {
+func TestParseListWrappedLineIsBodyNotTitle(t *testing.T) {
 	src := "## Later\n\n" +
 		"- [ ] One module host: move the imports  #ralvadocket\n" +
 		"  queue R153 decides the host  P3\n" +
@@ -151,14 +151,82 @@ func TestParseListWrappedTitleKeepsItsTags(t *testing.T) {
 		t.Fatalf("got %d items", len(items))
 	}
 	it := items[0]
-	if it.Priority != P3 || len(it.Topics) != 1 || it.Topics[0] != "ralvadocket" {
-		t.Fatalf("tags on the wrapped line were lost: %+v", it)
-	}
-	if it.Title != "One module host: move the imports queue R153 decides the host" {
+	if it.Title != "One module host: move the imports" {
 		t.Fatalf("title = %q", it.Title)
 	}
-	if it.Body != "plan: [platform queue](../../identity-service/docs/backlog/platform.md)\n" {
-		t.Fatalf("body = %q", it.Body)
+	if it.Priority != P2 || len(it.Topics) != 1 || it.Topics[0] != "ralvadocket" {
+		t.Fatalf("only the first line sets priority and topics: %+v", it)
+	}
+	want := "queue R153 decides the host  P3\nplan: [platform queue](../../identity-service/docs/backlog/platform.md)\n"
+	if it.Body != want {
+		t.Fatalf("body = %q, want %q", it.Body, want)
+	}
+}
+
+func TestParseListMultiLineItemKeepsSubBulletsInBody(t *testing.T) {
+	src := "## Next\n\n" +
+		"- [ ] Ship the portal  #web  P1\n" +
+		"  The portal needs the list view first.\n" +
+		"\n" +
+		"  - sub one with a link [x](y)\n" +
+		"    - nested detail\n" +
+		"- [ ] Next item  P2\n"
+	items, err := ParseList(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("got %d items, want 2", len(items))
+	}
+	it := items[0]
+	if it.Title != "Ship the portal" || it.Priority != P1 || len(it.Topics) != 1 || it.Topics[0] != "web" {
+		t.Fatalf("first line: %+v", it)
+	}
+	want := "The portal needs the list view first.\n\n- sub one with a link [x](y)\n  - nested detail\n"
+	if it.Body != want {
+		t.Fatalf("body = %q, want %q", it.Body, want)
+	}
+	if items[1].Title != "Next item" || items[1].Body != "" {
+		t.Fatalf("the item after a multi-line one: %+v", items[1])
+	}
+}
+
+func TestParseListTokensAndTitleFirstLine(t *testing.T) {
+	cases := []struct {
+		line     string
+		title    string
+		priority Priority
+		topics   []string
+	}{
+		{"- [ ] Check T#1000h budget  #ops  P2", "Check T#1000h budget", P2, []string{"ops"}},
+		{"- [ ] Fix HARDEN-P2 timeout  P3", "Fix HARDEN-P2 timeout", P3, nil},
+		{"- [ ] Fix HARDEN-P2 timeout", "Fix HARDEN-P2 timeout", P2, nil},
+		{"- [ ] Set the banner #007085 for step #8  #ui  P2", "Set the banner #007085 for step #8", P2, []string{"ui"}},
+		{"- [ ] Fix the cache  #P3", "Fix the cache", P3, nil},
+		{"- [ ] Ship the release  #bus #P1", "Ship the release", P1, []string{"bus"}},
+		{"- [ ] Wire the gateway  #API  P2", "Wire the gateway", P2, []string{"api"}},
+		{"- [ ] Plain item with no tags", "Plain item with no tags", P2, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.line, func(t *testing.T) {
+			items, err := ParseList("## Next\n\n" + c.line + "\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(items) != 1 {
+				t.Fatalf("got %d items", len(items))
+			}
+			it := items[0]
+			if it.Title != c.title || it.Priority != c.priority {
+				t.Fatalf("title %q priority %q; want %q %q", it.Title, it.Priority, c.title, c.priority)
+			}
+			if strings.Join(it.Topics, ",") != strings.Join(c.topics, ",") {
+				t.Fatalf("topics %v; want %v", it.Topics, c.topics)
+			}
+			if it.Body != "" {
+				t.Fatalf("a one-line item has body %q", it.Body)
+			}
+		})
 	}
 }
 

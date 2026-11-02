@@ -28,18 +28,18 @@ type MigrationItem struct {
 
 var (
 	listItemPattern = regexp.MustCompile(`^- \[( |x|X)\] (.+)$`)
-	priorityTag     = regexp.MustCompile(`\s*\bP([0-3])\b`)
-	topicTag        = regexp.MustCompile(`#([a-z0-9][a-z0-9-]*)`)
+	priorityToken   = regexp.MustCompile(`^#?P([0-3])$`)
+	topicToken      = regexp.MustCompile(`^#([A-Za-z0-9][A-Za-z0-9-]*)$`)
 	doneSuffix      = regexp.MustCompile(`\s+—\s+done\s+\d{4}-\d{2}-\d{2}$`)
 )
 
 // ParseList reads a list-style backlog. Each "## " heading sets the state of the
 // items under it: Doing is active, Next and Later are pending, Done is done.
 //
-// A checkbox line starts an item. Indented lines directly after it that are not
-// "key:" lines are the rest of its wrapped title, so a priority or a #topic may sit
-// on a second line. The first "key:" line (or a blank line) ends the title; the
-// indented lines after it are the body.
+// A checkbox line starts an item. Its first line is the title, less the trailing
+// priority and topic tokens (see parseListItem). The indented lines after it, with
+// the blank lines between them, are the body: they are kept verbatim, dedented by
+// their common indent. A line that is neither indented nor blank ends the item.
 func ParseList(src string) ([]MigrationItem, error) {
 	var items []MigrationItem
 	var state State
@@ -49,7 +49,7 @@ func ParseList(src string) ([]MigrationItem, error) {
 		if cur == nil {
 			return nil
 		}
-		item, err := parseListItem(cur.title(), cur.state)
+		item, err := parseListItem(cur.head, cur.state)
 		if err != nil {
 			return err
 		}
@@ -80,10 +80,19 @@ func ParseList(src string) ([]MigrationItem, error) {
 			cur = &listDraft{state: state, head: m[2]}
 			continue
 		}
-		if cur == nil || strings.TrimSpace(line) == "" || !strings.HasPrefix(line, "  ") {
+		if cur == nil {
 			continue
 		}
-		cur.add(strings.TrimSpace(line))
+		switch {
+		case strings.TrimSpace(line) == "":
+			cur.lines = append(cur.lines, "")
+		case isIndented(line):
+			cur.lines = append(cur.lines, line)
+		default:
+			if err := flush(); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if err := flush(); err != nil {
 		return nil, err
@@ -91,40 +100,47 @@ func ParseList(src string) ([]MigrationItem, error) {
 	return items, nil
 }
 
-// listDraft collects the lines of one item before they are parsed.
+// listDraft collects one item: its first line, and the raw lines after it. A blank
+// line is stored as "".
 type listDraft struct {
-	state     State
-	head      string
-	titleText []string
-	bodyLines []string
-	inTitle   bool
-	started   bool
+	state State
+	head  string
+	lines []string
 }
 
-// keyLine matches a frontmatter-style "key: value" line, which starts the body.
-var keyLine = regexp.MustCompile(`^[a-z_]+:\s`)
-
-func (d *listDraft) add(trimmed string) {
-	if !d.started {
-		d.started, d.inTitle = true, true
-	}
-	if d.inTitle && !keyLine.MatchString(trimmed) {
-		d.titleText = append(d.titleText, trimmed)
-		return
-	}
-	d.inTitle = false
-	d.bodyLines = append(d.bodyLines, trimmed)
+func isIndented(line string) bool {
+	return strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")
 }
 
-func (d *listDraft) title() string {
-	return strings.Join(append([]string{d.head}, d.titleText...), " ")
-}
-
+// body returns the lines after the first line, without leading or trailing blank
+// lines, dedented by their common indent. It ends with a newline, or is empty.
 func (d *listDraft) body() string {
-	if len(d.bodyLines) == 0 {
+	lines := d.lines
+	for len(lines) > 0 && lines[0] == "" {
+		lines = lines[1:]
+	}
+	for len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	if len(lines) == 0 {
 		return ""
 	}
-	return strings.Join(d.bodyLines, "\n") + "\n"
+	indent := -1
+	for _, l := range lines {
+		if l == "" {
+			continue
+		}
+		if n := len(l) - len(strings.TrimLeft(l, " \t")); indent < 0 || n < indent {
+			indent = n
+		}
+	}
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		if l != "" {
+			out[i] = l[indent:]
+		}
+	}
+	return strings.Join(out, "\n") + "\n"
 }
 
 // listState maps a "## " heading to the state of its items. The match is on the first
@@ -149,22 +165,61 @@ func listState(heading string) (State, error) {
 	return "", fmt.Errorf("backlog: unknown list section %q (want Doing, Next, Later, Someday, Done, Closed or Dropped)", heading)
 }
 
-func parseListItem(text string, state State) (MigrationItem, error) {
+// parseListItem reads the title, priority and topics from the first line of an item.
+// The trailing tokens of that line are read from the right: "P0"-"P3" or "#P0"-"#P3"
+// sets the priority (once), and a topic token adds a topic, until a token of neither
+// kind. Tokens earlier in the line, and tokens inside a word such as T#1000h or
+// HARDEN-P2, stay in the title. The "— done <date>" suffix is dropped.
+func parseListItem(head string, state State) (MigrationItem, error) {
 	item := MigrationItem{State: state, Priority: P2}
-	if m := priorityTag.FindAllStringSubmatch(text, -1); len(m) > 0 {
-		item.Priority = Priority("p" + m[len(m)-1][1])
+	fields := strings.Fields(doneSuffix.ReplaceAllString(head, ""))
+	var topics []string
+	hasPriority := false
+	for len(fields) > 0 {
+		tok := fields[len(fields)-1]
+		if m := priorityToken.FindStringSubmatch(tok); m != nil && !hasPriority {
+			item.Priority, hasPriority = Priority("p"+m[1]), true
+		} else if name, ok := topicName(tok); ok {
+			topics = append(topics, name)
+		} else {
+			break
+		}
+		fields = fields[:len(fields)-1]
 	}
-	text = priorityTag.ReplaceAllString(text, "")
-	for _, m := range topicTag.FindAllStringSubmatch(text, -1) {
-		item.Topics = append(item.Topics, m[1])
-	}
-	text = topicTag.ReplaceAllString(text, "")
-	text = doneSuffix.ReplaceAllString(text, "")
-	item.Title = strings.Join(strings.Fields(text), " ")
+	slices.Reverse(topics)
+	item.Topics = topics
+	item.Title = strings.Join(fields, " ")
 	if item.Title == "" {
-		return MigrationItem{}, fmt.Errorf("backlog: list item has no title: %q", text)
+		return MigrationItem{}, fmt.Errorf("backlog: list item has no title: %q", head)
 	}
 	return item, nil
+}
+
+// topicName returns the topic a "#name" token names. Letters are case-folded to
+// lowercase. Numbers and hex colours (#8, #007085) and priority tokens are not topics.
+func topicName(tok string) (string, bool) {
+	m := topicToken.FindStringSubmatch(tok)
+	if m == nil || priorityToken.MatchString(tok) || isNumericOrHex(m[1]) {
+		return "", false
+	}
+	return strings.ToLower(m[1]), true
+}
+
+// isNumericOrHex reports whether s is all digits, or only hex digits of a colour
+// length (3, 4, 6 or 8).
+func isNumericOrHex(s string) bool {
+	if strings.Trim(s, "0123456789") == "" {
+		return true
+	}
+	if !slices.Contains([]int{3, 4, 6, 8}, len(s)) {
+		return false
+	}
+	for _, r := range strings.ToLower(s) {
+		if !strings.ContainsRune("0123456789abcdef", r) {
+			return false
+		}
+	}
+	return true
 }
 
 // WriteMigration creates project.md and one item file per migrated item in root.
