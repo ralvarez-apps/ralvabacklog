@@ -13,4 +13,9 @@ var (
 	ErrUnknownBlocker     = errors.New("backlog: unknown blocker")
 	ErrDuplicateID        = errors.New("backlog: duplicate id")
 	ErrLockTimeout        = errors.New("backlog: lock timeout")
+
+	// ErrUnexpectedEntry is a file or folder in the backlog root that is neither project.md, the lock, nor a state folder.
+	ErrUnexpectedEntry = errors.New("backlog: unexpected entry in root")
+	// ErrRootNotEmpty is a migration target that already holds a project or items.
+	ErrRootNotEmpty = errors.New("backlog: root is not empty")
 )

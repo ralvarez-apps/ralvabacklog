@@ -132,7 +132,7 @@ func checkRootEntries(root string) []error {
 		if name == projectFile || name == lockFile || (de.IsDir() && isStateDir(name)) {
 			continue
 		}
-		errs = append(errs, fmt.Errorf("backlog: unexpected entry in root: %s", name))
+		errs = append(errs, fmt.Errorf("%w: %s", ErrUnexpectedEntry, name))
 	}
 	return errs
 }

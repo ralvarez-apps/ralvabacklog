@@ -34,7 +34,7 @@ func ForFile(file string) (Dates, error) {
 	if err != nil {
 		return Dates{}, err
 	}
-	root, ok := worktreeRoot(filepath.Dir(abs))
+	root, ok := WorktreeRoot(filepath.Dir(abs))
 	if !ok {
 		return Dates{}, nil
 	}
@@ -56,8 +56,8 @@ func ForFile(file string) (Dates, error) {
 	return follow(repo, head.Hash(), filepath.ToSlash(rel))
 }
 
-// worktreeRoot returns the nearest directory at or above dir that holds a .git entry.
-func worktreeRoot(dir string) (string, bool) {
+// WorktreeRoot returns the nearest directory at or above dir that holds a .git entry.
+func WorktreeRoot(dir string) (string, bool) {
 	for {
 		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
 			return dir, true

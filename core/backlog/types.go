@@ -31,23 +31,23 @@ type Project struct {
 
 // Item is a <id>-<slug>.md file. Derived fields are computed, not stored.
 type Item struct {
-	ID         string
-	Project    string
-	Title      string
-	Priority   Priority
-	Section    string
-	Resolution string
-	Path       string
-	Topics     []string
-	BlockedBy  []string
-	Related    []string
-	Body       string
+	ID         string   `json:"id"`
+	Project    string   `json:"project"`
+	Title      string   `json:"title"`
+	Priority   Priority `json:"priority"`
+	Section    string   `json:"section"`
+	Resolution string   `json:"resolution"`
+	Path       string   `json:"path"`
+	Topics     []string `json:"topics"`
+	BlockedBy  []string `json:"blocked_by"`
+	Related    []string `json:"related"`
+	Body       string   `json:"body"`
 
 	// Derived. CreatedAt and DoneAt are zero if the file is not committed.
-	State     State
-	Blocked   bool
-	CreatedAt time.Time
-	DoneAt    time.Time
+	State     State     `json:"state"`
+	Blocked   bool      `json:"blocked"`
+	CreatedAt time.Time `json:"created_at"`
+	DoneAt    time.Time `json:"done_at"`
 }
 
 // Ref identifies an item: "k7f3qz" within the current project, or "ralvadeck#m4x9pa" globally.
