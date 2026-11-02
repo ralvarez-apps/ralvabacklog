@@ -62,7 +62,7 @@ func TestParseListStatesPrioritiesAndTopics(t *testing.T) {
 func TestParseListRejectsBadInput(t *testing.T) {
 	cases := map[string]string{
 		"item before a section": "- [ ] orphan  P2\n",
-		"unknown section":       "## Someday\n\n- [ ] x  P2\n",
+		"unknown section":       "## Whenever\n\n- [ ] x  P2\n",
 		"empty title":           "## Next\n\n- [ ] #bus  P2\n",
 	}
 	for name, src := range cases {
@@ -159,5 +159,28 @@ func TestParseListWrappedTitleKeepsItsTags(t *testing.T) {
 	}
 	if it.Body != "plan: [platform queue](../../identity-service/docs/backlog/platform.md)\n" {
 		t.Fatalf("body = %q", it.Body)
+	}
+}
+
+func TestListStateMapsCommonHeadings(t *testing.T) {
+	cases := map[string]State{
+		"Doing":                         StateActive,
+		"Next":                          StatePending,
+		"Later":                         StatePending,
+		"Someday":                       StatePending,
+		"blocked":                       StatePending,
+		"parked":                        StatePending,
+		"Done — 2026-10-26":             StateDone,
+		"Closed 2026-09-20 (session x)": StateDone,
+		"Dropped":                       StateArchive,
+	}
+	for heading, want := range cases {
+		got, err := listState(heading)
+		if err != nil || got != want {
+			t.Errorf("listState(%q) = %q, %v; want %q", heading, got, err, want)
+		}
+	}
+	if _, err := listState("Maybe"); err == nil {
+		t.Error("an unknown heading must still be rejected")
 	}
 }

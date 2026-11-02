@@ -127,17 +127,26 @@ func (d *listDraft) body() string {
 	return strings.Join(d.bodyLines, "\n") + "\n"
 }
 
+// listState maps a "## " heading to the state of its items. The match is on the first
+// word, ignoring case, so "Closed 2026-09-20 (session x)" and "Done — 2026-10-26" are done.
+// Doing and active are active; Next, Later, Someday, blocked, parked and waiting are pending;
+// Done and Closed are done; Dropped is archived.
 func listState(heading string) (State, error) {
-	switch strings.ToLower(strings.TrimSpace(heading)) {
-	case "doing":
-		return StateActive, nil
-	case "next", "later":
-		// Later holds items not scheduled yet; they stay visible as pending.
-		return StatePending, nil
-	case "done":
-		return StateDone, nil
+	word := strings.ToLower(strings.TrimSpace(heading))
+	if i := strings.IndexFunc(word, func(r rune) bool { return r == ' ' || r == '\t' || r == '—' || r == '(' }); i >= 0 {
+		word = word[:i]
 	}
-	return "", fmt.Errorf("backlog: unknown list section %q (want Doing, Next or Done)", heading)
+	switch word {
+	case "doing", "active":
+		return StateActive, nil
+	case "next", "later", "someday", "blocked", "parked", "waiting":
+		return StatePending, nil
+	case "done", "closed":
+		return StateDone, nil
+	case "dropped":
+		return StateArchive, nil
+	}
+	return "", fmt.Errorf("backlog: unknown list section %q (want Doing, Next, Later, Someday, Done, Closed or Dropped)", heading)
 }
 
 func parseListItem(text string, state State) (MigrationItem, error) {

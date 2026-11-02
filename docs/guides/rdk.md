@@ -75,7 +75,10 @@ rdk check
 
 Rules:
 
-- `Doing` becomes `active`, `Next` and `Later` become `pending`, `Done` becomes `done`.
+- The first word of each `## ` heading, ignoring case, sets the state:
+  `Doing` or `active` is `active`; `Next`, `Later`, `Someday`, `blocked`, `parked` and
+  `waiting` are `pending`; `Done` and `Closed` (with or without a date) are `done`;
+  `Dropped` is `archive`. Any other heading is an error.
 - `P0` to `P3` sets the priority. The default is `P2`.
 - `#tags` become topics. The item's section is its first topic, or `unsorted`.
 - Indented lines under an item become its body. Relative links in them are copied as they are.
