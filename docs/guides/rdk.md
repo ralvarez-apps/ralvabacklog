@@ -75,7 +75,7 @@ rdk check
 
 Rules:
 
-- `Doing` becomes `active`, `Next` becomes `pending`, `Done` becomes `done`.
+- `Doing` becomes `active`, `Next` and `Later` become `pending`, `Done` becomes `done`.
 - `P0` to `P3` sets the priority. The default is `P2`.
 - `#tags` become topics. The item's section is its first topic, or `unsorted`.
 - Indented lines under an item become its body. Relative links in them are copied as they are.

@@ -34,15 +34,35 @@ var (
 )
 
 // ParseList reads a list-style backlog. Each "## " heading sets the state of the
-// items under it: Doing is active, Next is pending, Done is done. A checkbox line
-// is an item; indented lines under it become its body. The item text may carry
-// a priority (P0 to P3, default P2), #topics, and a trailing "— done <date>".
+// items under it: Doing is active, Next and Later are pending, Done is done.
+//
+// A checkbox line starts an item. Indented lines directly after it that are not
+// "key:" lines are the rest of its wrapped title, so a priority or a #topic may sit
+// on a second line. The first "key:" line (or a blank line) ends the title; the
+// indented lines after it are the body.
 func ParseList(src string) ([]MigrationItem, error) {
 	var items []MigrationItem
 	var state State
 	inSection := false
+	var cur *listDraft
+	flush := func() error {
+		if cur == nil {
+			return nil
+		}
+		item, err := parseListItem(cur.title(), cur.state)
+		if err != nil {
+			return err
+		}
+		item.Body = cur.body()
+		items = append(items, item)
+		cur = nil
+		return nil
+	}
 	for _, line := range strings.Split(src, "\n") {
 		if heading, ok := strings.CutPrefix(line, "## "); ok {
+			if err := flush(); err != nil {
+				return nil, err
+			}
 			s, err := listState(heading)
 			if err != nil {
 				return nil, err
@@ -51,29 +71,68 @@ func ParseList(src string) ([]MigrationItem, error) {
 			continue
 		}
 		if m := listItemPattern.FindStringSubmatch(line); m != nil {
+			if err := flush(); err != nil {
+				return nil, err
+			}
 			if !inSection {
 				return nil, fmt.Errorf("backlog: list item before any ## section: %q", m[2])
 			}
-			item, err := parseListItem(m[2], state)
-			if err != nil {
-				return nil, err
-			}
-			items = append(items, item)
+			cur = &listDraft{state: state, head: m[2]}
 			continue
 		}
-		if len(items) > 0 && strings.HasPrefix(line, "  ") && strings.TrimSpace(line) != "" {
-			last := &items[len(items)-1]
-			last.Body += strings.TrimSpace(line) + "\n"
+		if cur == nil || strings.TrimSpace(line) == "" || !strings.HasPrefix(line, "  ") {
+			continue
 		}
+		cur.add(strings.TrimSpace(line))
+	}
+	if err := flush(); err != nil {
+		return nil, err
 	}
 	return items, nil
+}
+
+// listDraft collects the lines of one item before they are parsed.
+type listDraft struct {
+	state     State
+	head      string
+	titleText []string
+	bodyLines []string
+	inTitle   bool
+	started   bool
+}
+
+// keyLine matches a frontmatter-style "key: value" line, which starts the body.
+var keyLine = regexp.MustCompile(`^[a-z_]+:\s`)
+
+func (d *listDraft) add(trimmed string) {
+	if !d.started {
+		d.started, d.inTitle = true, true
+	}
+	if d.inTitle && !keyLine.MatchString(trimmed) {
+		d.titleText = append(d.titleText, trimmed)
+		return
+	}
+	d.inTitle = false
+	d.bodyLines = append(d.bodyLines, trimmed)
+}
+
+func (d *listDraft) title() string {
+	return strings.Join(append([]string{d.head}, d.titleText...), " ")
+}
+
+func (d *listDraft) body() string {
+	if len(d.bodyLines) == 0 {
+		return ""
+	}
+	return strings.Join(d.bodyLines, "\n") + "\n"
 }
 
 func listState(heading string) (State, error) {
 	switch strings.ToLower(strings.TrimSpace(heading)) {
 	case "doing":
 		return StateActive, nil
-	case "next":
+	case "next", "later":
+		// Later holds items not scheduled yet; they stay visible as pending.
 		return StatePending, nil
 	case "done":
 		return StateDone, nil

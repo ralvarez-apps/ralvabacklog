@@ -62,7 +62,7 @@ func TestParseListStatesPrioritiesAndTopics(t *testing.T) {
 func TestParseListRejectsBadInput(t *testing.T) {
 	cases := map[string]string{
 		"item before a section": "- [ ] orphan  P2\n",
-		"unknown section":       "## Later\n\n- [ ] x  P2\n",
+		"unknown section":       "## Someday\n\n- [ ] x  P2\n",
 		"empty title":           "## Next\n\n- [ ] #bus  P2\n",
 	}
 	for name, src := range cases {
@@ -125,5 +125,39 @@ func TestCheckFlagsAStrayEntryWithItsType(t *testing.T) {
 	writeFile(t, root, "notes.md", "stray")
 	if err := Check(root); !errors.Is(err, ErrUnexpectedEntry) {
 		t.Fatalf("got %v, want ErrUnexpectedEntry", err)
+	}
+}
+
+func TestParseListLaterIsPending(t *testing.T) {
+	items, err := ParseList("## Later\n\n- [ ] Someday item  #ops  P3\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].State != StatePending || items[0].Priority != P3 {
+		t.Fatalf("Later item: %+v", items)
+	}
+}
+
+func TestParseListWrappedTitleKeepsItsTags(t *testing.T) {
+	src := "## Later\n\n" +
+		"- [ ] One module host: move the imports  #ralvadocket\n" +
+		"  queue R153 decides the host  P3\n" +
+		"  plan: [platform queue](../../identity-service/docs/backlog/platform.md)\n"
+	items, err := ParseList(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("got %d items", len(items))
+	}
+	it := items[0]
+	if it.Priority != P3 || len(it.Topics) != 1 || it.Topics[0] != "ralvadocket" {
+		t.Fatalf("tags on the wrapped line were lost: %+v", it)
+	}
+	if it.Title != "One module host: move the imports queue R153 decides the host" {
+		t.Fatalf("title = %q", it.Title)
+	}
+	if it.Body != "plan: [platform queue](../../identity-service/docs/backlog/platform.md)\n" {
+		t.Fatalf("body = %q", it.Body)
 	}
 }
