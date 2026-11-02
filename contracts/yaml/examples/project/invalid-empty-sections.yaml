@@ -1,0 +1,4 @@
+# Invalid: a project must declare at least one section.
+slug: ralvadeck
+name: Ralvadeck
+sections: []

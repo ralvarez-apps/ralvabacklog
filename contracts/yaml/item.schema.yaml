@@ -1,0 +1,54 @@
+# JSON Schema (draft 2020-12) for the frontmatter of a backlog item,
+# docs/backlog/<state>/<id>-<slug>.md. Source: ADR-0003.
+# Validates the decoded frontmatter, not the file. The body is free.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://ralvarez.dev/ralvadocket/contracts/item.schema.json
+title: Item
+description: Frontmatter of a backlog item. The folder defines the state; dates come from git.
+type: object
+additionalProperties: false
+required: [title, priority, section]
+properties:
+  title:
+    type: string
+    minLength: 1
+  priority:
+    type: string
+    enum: [p0, p1, p2, p3]
+  section:
+    # Must also exist in sections of project.md; rdk check enforces that.
+    type: string
+    minLength: 1
+  topics:
+    type: array
+    uniqueItems: true
+    items:
+      type: string
+      minLength: 1
+  blocked_by:
+    # Same project: <id>. Other project: <project>#<id>.
+    type: array
+    uniqueItems: true
+    items:
+      $ref: '#/$defs/ref'
+  related:
+    type: array
+    uniqueItems: true
+    items:
+      $ref: '#/$defs/project_ref'
+  resolution:
+    # Only in archive/. The folder check is done by rdk check, not here.
+    type: string
+    enum: [dropped]
+$defs:
+  # Random 6-character id: base32 (Crockford), lowercase. See ADR-0003.
+  id:
+    type: string
+    pattern: '^[0-9a-hjkmnp-tv-z]{6}$'
+  project_ref:
+    type: string
+    pattern: '^[a-z0-9]+(-[a-z0-9]+)*#[0-9a-hjkmnp-tv-z]{6}$'
+  ref:
+    anyOf:
+      - $ref: '#/$defs/id'
+      - $ref: '#/$defs/project_ref'

@@ -1,0 +1,6 @@
+title: Export backlog to JSON
+priority: p2
+section: api
+topics: [export, cli]
+blocked_by: [k7f3qz, ralvadeck#m4x9pa]
+related: [ralvadeck#m4x9pa]
