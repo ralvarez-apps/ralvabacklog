@@ -27,20 +27,6 @@ const (
 
 const defaultRoot = "docs/backlog"
 
-// classifier maps the library's typed errors to the transport-neutral kinds of corekit.
-var classifier = corekit.NewClassifier(
-	corekit.Rule{Is: backlog.ErrRootNotFound, Kind: corekit.KindNotFound},
-	corekit.Rule{Is: backlog.ErrItemNotFound, Kind: corekit.KindNotFound},
-	corekit.Rule{Is: backlog.ErrInvalidTransition, Kind: corekit.KindPrecondition},
-	corekit.Rule{Is: backlog.ErrRootNotEmpty, Kind: corekit.KindPrecondition},
-	corekit.Rule{Is: backlog.ErrDuplicateID, Kind: corekit.KindConflict},
-	corekit.Rule{Is: backlog.ErrInvalidFrontmatter, Kind: corekit.KindInvalid},
-	corekit.Rule{Is: backlog.ErrUnknownSection, Kind: corekit.KindInvalid},
-	corekit.Rule{Is: backlog.ErrUnknownBlocker, Kind: corekit.KindInvalid},
-	corekit.Rule{Is: backlog.ErrUnexpectedEntry, Kind: corekit.KindInvalid},
-	corekit.Rule{Is: backlog.ErrLockTimeout, Kind: corekit.KindUnavailable},
-)
-
 // usageError marks a bad invocation, so the exit code is 2 and not a data error.
 type usageError struct{ err error }
 
@@ -80,7 +66,7 @@ func exitCode(err error) int {
 	if errors.As(err, &commit) {
 		return exitUnavailable
 	}
-	kind, ok := corekit.KindOf(classifier.Wrap(err))
+	kind, ok := corekit.KindOf(backlog.Classify(err))
 	if !ok {
 		return exitInternal
 	}

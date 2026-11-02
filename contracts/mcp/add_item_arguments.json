@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "p0",
+        "p1",
+        "p2",
+        "p3"
+      ],
+      "default": "p2"
+    },
+    "section": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Must be declared in project.md."
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "description": "Topics."
+    },
+    "blocked_by": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "description": "Blockers: <id> or <project>#<id>."
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "description": "Related items: <project>#<id>."
+    },
+    "body": {
+      "type": "string",
+      "description": "Free markdown body."
+    }
+  },
+  "required": [
+    "title",
+    "section"
+  ],
+  "title": "AddItemArguments",
+  "$id": "https://ralvarez.dev/ralvadocket/contracts/mcp/add_item_arguments.json"
+}

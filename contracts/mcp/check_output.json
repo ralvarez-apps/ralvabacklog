@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "ok": {
+      "type": "boolean",
+      "const": true
+    },
+    "root": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "ok",
+    "root"
+  ],
+  "title": "CheckOutput",
+  "$id": "https://ralvarez.dev/ralvadocket/contracts/mcp/check_output.json"
+}
