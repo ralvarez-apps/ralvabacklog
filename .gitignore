@@ -1,0 +1,35 @@
+# Go
+*.exe
+*.test
+*.out
+coverage.*
+*.coverprofile
+go.work
+go.work.sum
+
+# Build and local state
+bin/
+tmp/
+.task/
+*.log
+
+# Python (scripts/)
+__pycache__/
+
+# Env: real values are never committed
+.env
+.env.*
+!.env.example
+
+# act (local CI): secrets and artifact server state
+.secrets
+.artifacts/
+.act-event.json
+
+# Local agent config. rsk keeps the manifest in .rsk/; the symlinks and the
+# MCP registration are machine state.
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db

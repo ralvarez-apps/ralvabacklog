@@ -1,0 +1,27 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: '\.md$'
+      - id: end-of-file-fixer
+      - id: check-added-large-files
+        args: ['--maxkb=500']
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-json
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.28.0
+    hooks:
+      - id: gitleaks
+
+  # Validates the backlog whenever its files change. Needs Go on the PATH.
+  - repo: local
+    hooks:
+      - id: rdk-check
+        name: rdk check (backlog)
+        entry: go run ./cmd/rdk check
+        language: system
+        files: ^docs/backlog/
+        pass_filenames: false

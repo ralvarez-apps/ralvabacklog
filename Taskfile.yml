@@ -1,0 +1,68 @@
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  build:
+    desc: Build all packages
+    cmds:
+      - go build ./...
+
+  build:rdk:
+    desc: Build the rdk binary into bin/
+    cmds:
+      - go build -o bin/rdk ./cmd/rdk
+
+  install:
+    desc: Install rdk into $(go env GOBIN) so the MCP registration finds it
+    cmds:
+      - go install ./cmd/rdk
+
+  test:
+    desc: Run tests
+    cmds:
+      - go test ./...
+
+  vet:
+    desc: Static analysis with go vet
+    cmds:
+      - go vet ./...
+
+  lint:
+    desc: Lint with golangci-lint (on .golangci.yml, the go-architect template)
+    cmds:
+      - golangci-lint run ./...
+
+  lint:fmt:
+    desc: Fail if golangci-lint's formatters would rewrite a file
+    cmds:
+      - golangci-lint fmt --diff ./...
+
+  fmt:check:
+    desc: Fail if gofmt reports unformatted files
+    cmds:
+      - test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+
+  docs:lint:
+    desc: Validate docs/ with scripts/docs_lint.py
+    cmds:
+      - python3 scripts/docs_lint.py docs
+
+  backlog:check:
+    desc: Validate this repo's own backlog with rdk
+    cmds:
+      - go run ./cmd/rdk check --root docs/backlog
+
+  ci:
+    desc: Same as the CI job (see docs/guides/ci-local.md)
+    cmds:
+      - task: fmt:check
+      - task: vet
+      - task: lint
+      - task: lint:fmt
+      - task: build
+      - task: test
+      - task: docs:lint
+      - task: backlog:check
