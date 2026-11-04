@@ -1,0 +1,28 @@
+# Documentation
+
+Index and conventions for `docs/`. One folder per document type. The folder and the frontmatter `status` tell you what state each document is in.
+
+| Folder | Contains |
+|---|---|
+| `adr/` | Architecture decisions, numbered, immutable once accepted |
+| `plans/` | Scope, phases, and exit criteria |
+| `designs/` | How it is built; links to ADRs instead of repeating them |
+| `ideas/` | Not yet a plan |
+| `guides/` | Current procedures |
+| `backlog/` | This repo's own backlog, one file per item, managed with `rdk` |
+| `templates/` | Templates for new documents |
+
+## Index
+
+- ADR: [0001 — Backlog: one file per item](adr/0001-backlog-one-file-per-item.md), [0002 — A single Go module at the root](adr/0002-go-module-at-root.md), [0003 — Random id and item schema](adr/0003-random-id-and-item-schema.md), [0007 — The MCP server is a subcommand of rdk](adr/0007-the-mcp-server-is-a-subcommand.md), [0008 — autobacklog is the file adapter](adr/0008-autobacklog-is-the-file-adapter.md)
+- Guide: [Running CI locally](guides/ci-local.md)
+- Guide: [Using the rdk CLI](guides/rdk.md)
+- Guide: [The rdk MCP server](guides/rdk-mcp.md)
+
+ADRs 0001, 0003 and 0007 were written in `ralvadocket` and moved here with their history. Their numbers are kept.
+
+## Rules
+
+- Frontmatter on every document, except this README.
+- Relative links.
+- Validate with `task docs:lint`.
