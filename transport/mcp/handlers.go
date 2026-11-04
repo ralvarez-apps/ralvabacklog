@@ -9,7 +9,7 @@ import (
 	"go.ralvarez.dev/corekit"
 	"go.ralvarez.dev/mcpkit/mcpserver"
 
-	"github.com/ralvarezdev/ralvadocket/core/backlog"
+	"github.com/ralvarez-apps/autobacklog/core/backlog"
 )
 
 // handlers drive core/backlog for each tool. Every handler returns its library

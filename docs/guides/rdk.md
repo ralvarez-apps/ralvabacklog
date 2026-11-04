@@ -1,6 +1,6 @@
 ---
 status: active
-project: ralvadocket
+project: autobacklog
 date: 2026-11-01
 related: [adr/0001-backlog-one-file-per-item.md, adr/0003-random-id-and-item-schema.md]
 ---

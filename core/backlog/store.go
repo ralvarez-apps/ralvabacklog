@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/ralvarezdev/ralvadocket/core/gitdates"
+	"github.com/ralvarez-apps/autobacklog/core/gitdates"
 )
 
 const projectFile = "project.md"

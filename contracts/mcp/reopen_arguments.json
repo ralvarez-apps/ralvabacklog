@@ -14,5 +14,5 @@
   ],
   "title": "ReopenArguments",
   "description": "done or archive back to pending; clears resolution",
-  "$id": "https://ralvarez.dev/ralvadocket/contracts/mcp/reopen_arguments.json"
+  "$id": "https://ralvarez.dev/autobacklog/contracts/mcp/reopen_arguments.json"
 }

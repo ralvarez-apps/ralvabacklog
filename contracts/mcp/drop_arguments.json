@@ -14,5 +14,5 @@
   ],
   "title": "DropArguments",
   "description": "pending, active or done to archive, with resolution dropped",
-  "$id": "https://ralvarez.dev/ralvadocket/contracts/mcp/drop_arguments.json"
+  "$id": "https://ralvarez.dev/autobacklog/contracts/mcp/drop_arguments.json"
 }

@@ -42,5 +42,5 @@
   },
   "title": "ListItemsArguments",
   "description": "Filters. Empty filters match everything.",
-  "$id": "https://ralvarez.dev/ralvadocket/contracts/mcp/list_items_arguments.json"
+  "$id": "https://ralvarez.dev/autobacklog/contracts/mcp/list_items_arguments.json"
 }

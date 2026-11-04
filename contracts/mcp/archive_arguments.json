@@ -14,5 +14,5 @@
   ],
   "title": "ArchiveArguments",
   "description": "pending, active or done to archive",
-  "$id": "https://ralvarez.dev/ralvadocket/contracts/mcp/archive_arguments.json"
+  "$id": "https://ralvarez.dev/autobacklog/contracts/mcp/archive_arguments.json"
 }

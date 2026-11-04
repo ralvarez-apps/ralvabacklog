@@ -5,5 +5,5 @@
   "properties": {},
   "title": "ListProjectsArguments",
   "description": "No arguments.",
-  "$id": "https://ralvarez.dev/ralvadocket/contracts/mcp/list_projects_arguments.json"
+  "$id": "https://ralvarez.dev/autobacklog/contracts/mcp/list_projects_arguments.json"
 }

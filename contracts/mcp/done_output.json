@@ -100,5 +100,5 @@
       "format": "date-time"
     }
   },
-  "$id": "https://ralvarez.dev/ralvadocket/contracts/mcp/done_output.json"
+  "$id": "https://ralvarez.dev/autobacklog/contracts/mcp/done_output.json"
 }

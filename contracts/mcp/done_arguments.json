@@ -14,5 +14,5 @@
   ],
   "title": "DoneArguments",
   "description": "pending or active to done",
-  "$id": "https://ralvarez.dev/ralvadocket/contracts/mcp/done_arguments.json"
+  "$id": "https://ralvarez.dev/autobacklog/contracts/mcp/done_arguments.json"
 }

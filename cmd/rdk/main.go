@@ -12,7 +12,7 @@ import (
 	"go.ralvarez.dev/corekit"
 	"go.ralvarez.dev/termkit/cli"
 
-	"github.com/ralvarezdev/ralvadocket/core/backlog"
+	"github.com/ralvarez-apps/autobacklog/core/backlog"
 )
 
 // Exit codes. Scripts can branch on them; the message goes to stderr.

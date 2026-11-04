@@ -2,7 +2,7 @@
 # docs/backlog/<state>/<id>-<slug>.md. Source: ADR-0003.
 # Validates the decoded frontmatter, not the file. The body is free.
 $schema: https://json-schema.org/draft/2020-12/schema
-$id: https://ralvarez.dev/ralvadocket/contracts/item.schema.json
+$id: https://ralvarez.dev/autobacklog/contracts/item.schema.json
 title: Item
 description: Frontmatter of a backlog item. The folder defines the state; dates come from git.
 type: object

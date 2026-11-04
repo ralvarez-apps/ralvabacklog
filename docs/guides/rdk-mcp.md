@@ -1,6 +1,6 @@
 ---
 status: active
-project: ralvadocket
+project: autobacklog
 date: 2026-11-01
 related: [guides/rdk.md, adr/0003-random-id-and-item-schema.md, adr/0007-the-mcp-server-is-a-subcommand.md]
 ---

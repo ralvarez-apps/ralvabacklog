@@ -13,7 +13,7 @@ import (
 
 	"go.ralvarez.dev/mcpkit/mcpconfig"
 
-	rdkmcp "github.com/ralvarezdev/ralvadocket/transport/mcp"
+	rdkmcp "github.com/ralvarez-apps/autobacklog/transport/mcp"
 )
 
 // mcpCmd serves the backlog over MCP, or writes the server into a client's
