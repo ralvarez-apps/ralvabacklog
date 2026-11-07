@@ -1,6 +1,6 @@
 version = 1
 tools = ["claude-code"]
-pinned = ["rsk-guide"]
+pinned = ["rsk-guide", "commit-author", "docs-architect", "token-economy"]
 
 [skills]
   ci-cd-architect = "*"
@@ -17,3 +17,4 @@ pinned = ["rsk-guide"]
   rest-api-architect = "*"
   rsk-guide = "*"
   tdd = "*"
+  token-economy = "*"
