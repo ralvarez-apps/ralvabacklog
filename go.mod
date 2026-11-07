@@ -1,4 +1,4 @@
-module github.com/ralvarez-apps/autobacklog
+module go.ralva.dev/autobacklog
 
 go 1.27.2
 

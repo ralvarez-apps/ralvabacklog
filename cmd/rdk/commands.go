@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"go.ralva.dev/termkit/output"
 
-	"github.com/ralvarez-apps/autobacklog/core/backlog"
+	"go.ralva.dev/autobacklog/core/backlog"
 )
 
 // itemTable renders items as rows for the table output.

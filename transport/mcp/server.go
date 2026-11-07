@@ -12,7 +12,7 @@ import (
 
 	"go.ralva.dev/mcpkit/mcpserver"
 
-	mcpschema "github.com/ralvarez-apps/autobacklog/contracts/mcp"
+	mcpschema "go.ralva.dev/autobacklog/contracts/mcp"
 )
 
 // serverName is the implementation name advertised at initialize.

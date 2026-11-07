@@ -36,7 +36,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/ralvarez-apps/autobacklog
+        - go.ralva.dev/autobacklog
 
     golines:
       max-len: 120
