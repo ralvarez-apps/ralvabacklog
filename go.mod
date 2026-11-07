@@ -6,10 +6,10 @@ require (
 	github.com/go-git/go-git/v5 v5.19.3
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/spf13/cobra v1.10.2
-	go.ralvarez.dev/corekit v0.5.0
-	go.ralvarez.dev/mcpkit v0.10.0
-	go.ralvarez.dev/mcpkit/mcpconfig v0.1.1
-	go.ralvarez.dev/termkit v0.66.0
+	go.ralva.dev/corekit v0.6.0
+	go.ralva.dev/mcpkit v0.12.0
+	go.ralva.dev/mcpkit/mcpconfig v0.2.0
+	go.ralva.dev/termkit v0.67.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -87,7 +87,7 @@ require (
 	github.com/xanzy/ssh-agent v0.3.3 // indirect
 	github.com/xo/terminfo v1.2.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
-	go.ralvarez.dev/resilience v0.3.0 // indirect
+	go.ralva.dev/resilience v0.4.0 // indirect
 	go.uber.org/atomic v1.11.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.27.0 // indirect
