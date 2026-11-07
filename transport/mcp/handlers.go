@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"go.ralvarez.dev/corekit"
-	"go.ralvarez.dev/mcpkit/mcpserver"
+	"go.ralva.dev/corekit"
+	"go.ralva.dev/mcpkit/mcpserver"
 
 	"github.com/ralvarez-apps/autobacklog/core/backlog"
 )

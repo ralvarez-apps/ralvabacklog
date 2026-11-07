@@ -1,6 +1,6 @@
 package backlog
 
-import "go.ralvarez.dev/corekit"
+import "go.ralva.dev/corekit"
 
 // classifier maps the library's typed errors to the transport-neutral kinds of
 // corekit. Every transport (CLI exit codes, MCP tool results) reads the same table.

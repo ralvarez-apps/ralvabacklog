@@ -11,7 +11,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
-	"go.ralvarez.dev/mcpkit/mcpconfig"
+	"go.ralva.dev/mcpkit/mcpconfig"
 
 	rdkmcp "github.com/ralvarez-apps/autobacklog/transport/mcp"
 )

@@ -1,6 +1,6 @@
 name: Private Go modules
 description: >-
-  Let Go fetch the private go.ralvarez.dev and github.com/ralvarezdev modules
+  Let Go fetch the private go.ralva.dev and github.com/ralvarezdev modules
   (termkit, corekit, ...). Those repos are private, so the build needs a token
   with read access to them.
 
@@ -16,5 +16,5 @@ runs:
       env:
         GH_PRIVATE_MODULES_TOKEN: ${{ inputs.token }}
       run: |
-        echo "GOPRIVATE=go.ralvarez.dev/*,github.com/ralvarezdev/*,github.com/ralvarez-apps/*" >> "$GITHUB_ENV"
+        echo "GOPRIVATE=go.ralva.dev/*,github.com/ralvarezdev/*,github.com/ralvarez-apps/*" >> "$GITHUB_ENV"
         git config --global url."https://x-access-token:${GH_PRIVATE_MODULES_TOKEN}@github.com/".insteadOf "https://github.com/"

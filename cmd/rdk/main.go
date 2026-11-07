@@ -9,8 +9,8 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
-	"go.ralvarez.dev/corekit"
-	"go.ralvarez.dev/termkit/cli"
+	"go.ralva.dev/corekit"
+	"go.ralva.dev/termkit/cli"
 
 	"github.com/ralvarez-apps/autobacklog/core/backlog"
 )

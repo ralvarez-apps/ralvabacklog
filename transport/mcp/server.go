@@ -10,7 +10,7 @@ package mcp
 import (
 	"log/slog"
 
-	"go.ralvarez.dev/mcpkit/mcpserver"
+	"go.ralva.dev/mcpkit/mcpserver"
 
 	mcpschema "github.com/ralvarez-apps/autobacklog/contracts/mcp"
 )
