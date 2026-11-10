@@ -13,7 +13,7 @@ import (
 
 	"go.ralva.dev/mcpkit/mcpconfig"
 
-	rdkmcp "go.ralva.dev/autobacklog/transport/mcp"
+	rdkmcp "go.ralva.dev/autobacklog/mcp"
 )
 
 // mcpCmd serves the backlog over MCP, or writes the server into a client's
