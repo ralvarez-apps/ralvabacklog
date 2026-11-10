@@ -23,7 +23,7 @@ Out of scope: any server, web UI, database, reports, collectors or DevTrack. Tho
 - `core/gitdates/`: dates from git (`go-git`, no `git` binary), following renames.
 - `contracts/yaml/`: JSON Schemas for item and `project.md` frontmatter, with shared fixtures.
 - `contracts/mcp/`: argument and output schemas of the MCP tools, embedded in the Go package.
-- `transport/mcp/`: the MCP stdio server over the library (`rdk mcp`, `--read-only`).
+- `mcp/`: the MCP stdio server over the library (`rdk mcp`, `--read-only`).
 - `docs/`: see `docs/README.md`. ADRs 0001, 0003 and 0007 came from `ralvadocket` with their history.
 
 ## Conventions
