@@ -9,7 +9,7 @@ related: [guides/rdk.md, adr/0003-random-id-and-item-schema.md, adr/0007-the-mcp
 
 `rdk mcp` serves the backlog to an agent over MCP, on stdio. It is the same
 library as the rest of the CLI (`core/backlog`), so an agent and a person get the
-same rules and the same errors. The server code lives in `transport/mcp`; `rdk
+same rules and the same errors. The server code lives in `mcp/`; `rdk
 mcp` is only the entry point (ADR 0007).
 
 ## Run it

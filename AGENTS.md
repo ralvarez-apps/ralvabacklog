@@ -37,6 +37,6 @@ Out of scope: any server, web UI, database, reports, collectors or DevTrack. Tho
 
 ## Boundaries
 
-- **Always:** run `task ci` before calling a change done; keep new behavior behind the library, not in `cmd/` or `transport/`.
+- **Always:** run `task ci` before calling a change done; keep new behavior behind the library, not in `cmd/` or `mcp/`.
 - **Ask first:** moving or rewriting history, changing the item or project schema, anything that makes the repo public, adding a dependency on `ralvadocket` other than its generated client.
 - **Never:** add a server, a database or a web UI here; read files outside the configured roots; push or commit unless asked; commit a `go.work` or a `replace` that points at a worktree.
