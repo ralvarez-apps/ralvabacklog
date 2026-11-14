@@ -10,7 +10,7 @@ package mcp
 import (
 	"log/slog"
 
-	"go.ralva.dev/mcpkit/mcpserver"
+	"go.ralva.dev/lib/mcpserver"
 
 	mcpschema "go.ralva.dev/autobacklog/contracts/mcp"
 )

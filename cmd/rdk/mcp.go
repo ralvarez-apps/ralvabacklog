@@ -11,7 +11,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
 
-	"go.ralva.dev/mcpkit/mcpconfig"
+	"go.ralva.dev/lib/mcpserver/config"
 
 	rdkmcp "go.ralva.dev/autobacklog/mcp"
 )
@@ -83,7 +83,7 @@ under (rdk by default).`,
 			if err != nil {
 				return fmt.Errorf("get working directory: %w", err)
 			}
-			paths, err := mcpconfig.Install(dir, clientTools(tools), mcpconfig.Server{
+			paths, err := config.Install(dir, clientTools(tools), config.Server{
 				Name: name, Command: serverCommand(readOnly),
 			})
 			if err != nil {
@@ -101,14 +101,14 @@ under (rdk by default).`,
 
 // clientTools maps --for to the configs to write; an unknown value means both,
 // as the flag's help says.
-func clientTools(forFlag string) []mcpconfig.Tool {
+func clientTools(forFlag string) []config.Tool {
 	switch forFlag {
-	case string(mcpconfig.ClaudeCode):
-		return []mcpconfig.Tool{mcpconfig.ClaudeCode}
-	case string(mcpconfig.OpenCode):
-		return []mcpconfig.Tool{mcpconfig.OpenCode}
+	case string(config.ClaudeCode):
+		return []config.Tool{config.ClaudeCode}
+	case string(config.OpenCode):
+		return []config.Tool{config.OpenCode}
 	default:
-		return []mcpconfig.Tool{mcpconfig.ClaudeCode, mcpconfig.OpenCode}
+		return []config.Tool{config.ClaudeCode, config.OpenCode}
 	}
 }
 

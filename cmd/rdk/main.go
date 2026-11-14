@@ -9,8 +9,8 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
-	"go.ralva.dev/corekit"
-	"go.ralva.dev/termkit/cli"
+	"go.ralva.dev/lib/errkind"
+	"go.ralva.dev/lib/term/cli"
 
 	"go.ralva.dev/autobacklog/core/backlog"
 )
@@ -74,18 +74,18 @@ func exitCode(err error) int {
 	if _, ok := errors.AsType[commitError](err); ok {
 		return exitUnavailable
 	}
-	kind, ok := corekit.KindOf(backlog.Classify(err))
+	kind, ok := errkind.KindOf(backlog.Classify(err))
 	if !ok {
 		return exitInternal
 	}
 	switch kind {
-	case corekit.KindInvalid:
+	case errkind.KindInvalid:
 		return exitInvalid
-	case corekit.KindNotFound:
+	case errkind.KindNotFound:
 		return exitNotFound
-	case corekit.KindConflict, corekit.KindPrecondition:
+	case errkind.KindConflict, errkind.KindPrecondition:
 		return exitConflict
-	case corekit.KindUnavailable:
+	case errkind.KindUnavailable:
 		return exitUnavailable
 	default:
 		return exitInternal

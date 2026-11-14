@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	"go.ralva.dev/termkit/output"
+	"go.ralva.dev/lib/term/output"
 
 	"go.ralva.dev/autobacklog/core/backlog"
 )

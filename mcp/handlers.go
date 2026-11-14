@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"go.ralva.dev/corekit"
-	"go.ralva.dev/mcpkit/mcpserver"
+	"go.ralva.dev/lib/errkind"
+	"go.ralva.dev/lib/mcpserver"
 
 	"go.ralva.dev/autobacklog/core/backlog"
 )
@@ -275,11 +275,11 @@ func decode(raw json.RawMessage, v any) error {
 
 // invalid returns a corekit KindInvalid error that names the offending argument.
 func invalid(pointer, message string) error {
-	return corekit.Invalid([]corekit.Issue{{
+	return errkind.Invalid([]errkind.Issue{{
 		Pointer:  pointer,
 		Code:     "invalid",
 		Message:  message,
-		Severity: corekit.SeverityError,
+		Severity: errkind.SeverityError,
 	}})
 }
 
