@@ -33,3 +33,6 @@ __pycache__/
 # OS
 .DS_Store
 Thumbs.db
+
+# CodeGraph index (local; rebuild with `codegraph init`)
+.codegraph/
