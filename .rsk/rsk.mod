@@ -4,12 +4,14 @@ pinned = ["rsk-guide", "commit-author", "docs-architect", "token-economy", "repo
 
 [skills]
   adhd-mode = "*"
+  blast-radius-reviewer = "*"
   ci-cd-architect = "*"
   cli-tool-architect = "*"
   commit-author = "*"
   docs-architect = "*"
   go-architect = "*"
   grpc-architect = "*"
+  guardrail-builder = "*"
   hexagonal-architecture = "*"
   logic-cleaner = "*"
   mcp-architect = "*"
@@ -20,3 +22,4 @@ pinned = ["rsk-guide", "commit-author", "docs-architect", "token-economy", "repo
   tdd = "*"
   test-designer = "*"
   token-economy = "*"
+  unslop = "*"
