@@ -30,6 +30,11 @@ tasks:
     cmds:
       - go vet ./...
 
+  paths:check:
+    desc: No retired or unknown go.ralva.dev import
+    cmds:
+      - go run go.ralva.dev/repokit/cmd/paths@v0.4.0 -root .
+
   lint:
     desc: Lint with golangci-lint (on .golangci.yml, the go-architect template)
     cmds:
