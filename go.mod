@@ -1,6 +1,6 @@
 module go.ralva.dev/autobacklog
 
-go 1.27.3
+go 1.27.4
 
 require (
 	github.com/go-git/go-git/v5 v5.19.3
@@ -9,11 +9,15 @@ require (
 	go.ralva.dev/lib/errkind v0.7.0
 	go.ralva.dev/lib/mcpserver v0.14.0
 	go.ralva.dev/lib/term v0.70.2
+	go.ralva.dev/ralvadocket/client v0.0.0-20261121172607-20a5940f8077
+	google.golang.org/grpc v1.85.0
+	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (
-	cel.dev/expr v0.25.2 // indirect
+	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20260825204119-511051f7f437.2 // indirect
+	cel.dev/expr v0.25.3 // indirect
 	dario.cat/mergo v1.0.2 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
@@ -101,8 +105,6 @@ require (
 	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261005182115-fad411399dd8 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261005182115-fad411399dd8 // indirect
-	google.golang.org/grpc v1.84.0 // indirect
-	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 )

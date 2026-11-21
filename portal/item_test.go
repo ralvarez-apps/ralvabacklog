@@ -1,7 +1,6 @@
 package portal
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -11,6 +10,10 @@ import (
 
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing/object"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	backlogv1 "go.ralva.dev/ralvadocket/client/gen/ralvadocket/backlog/v1"
 
 	"go.ralva.dev/autobacklog/backlog"
 )
@@ -76,42 +79,19 @@ func commitAt(t *testing.T, repo *git.Repository, when time.Time) {
 		t.Fatal(err)
 	}
 	sig := &object.Signature{Name: "test", Email: "test@example.invalid", When: when}
-	if _, err := wt.Commit("commit", &git.CommitOptions{Author: sig, Committer: sig}); err != nil {
+	if _, err := wt.Commit("snapshot", &git.CommitOptions{Author: sig, Committer: sig}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// fields marshals an Item and returns its JSON object as raw fields, so a test
-// asserts the wire shape rather than the Go struct.
-func fields(t *testing.T, item Item) map[string]json.RawMessage {
-	t.Helper()
-	data, err := json.Marshal(item)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out map[string]json.RawMessage
-	if err := json.Unmarshal(data, &out); err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
-
-func fieldNames(fields map[string]json.RawMessage) []string {
-	names := make([]string, 0, len(fields))
-	for name := range fields {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	return names
-}
-
+// TestNewItem covers every field of the wire message, including the enums and the
+// two timestamps, so a field added to backlog.Item and not mapped here fails.
 func TestNewItem(t *testing.T) {
 	t.Parallel()
-	created, done := day(1), day(2)
 	cases := []struct {
 		name string
 		in   backlog.Item
-		want map[string]string
+		want *backlogv1.Item
 	}{
 		{
 			name: "every field",
@@ -129,25 +109,25 @@ func TestNewItem(t *testing.T) {
 				Related:    []string{"ralvadeck#cccccc"},
 				Body:       "Body that stays data.\n",
 				Blocked:    true,
-				CreatedAt:  created,
-				DoneAt:     done,
+				CreatedAt:  day(1),
+				DoneAt:     day(2),
 			},
-			want: map[string]string{
-				"id":         `"k7f3qz"`,
-				"project":    `"ralvadeck"`,
-				"title":      `"Export backlog to JSON"`,
-				"priority":   `"p1"`,
-				"section":    `"api"`,
-				"state":      `"archive"`,
-				"resolution": `"dropped"`,
-				"path":       `"archive/k7f3qz-export-json.md"`,
-				"topics":     `["push","backlog"]`,
-				"blocked_by": `["aaaaaa","other#bbbbbb"]`,
-				"related":    `["ralvadeck#cccccc"]`,
-				"body":       `"Body that stays data.\n"`,
-				"blocked":    `true`,
-				"created_at": `"2026-01-01T10:00:00Z"`,
-				"done_at":    `"2026-01-02T10:00:00Z"`,
+			want: &backlogv1.Item{
+				Id:         "k7f3qz",
+				Project:    "ralvadeck",
+				Title:      "Export backlog to JSON",
+				Priority:   backlogv1.Priority_PRIORITY_P1,
+				Section:    "api",
+				State:      backlogv1.State_STATE_ARCHIVE,
+				Resolution: "dropped",
+				Path:       "archive/k7f3qz-export-json.md",
+				Topics:     []string{"push", "backlog"},
+				BlockedBy:  []string{"aaaaaa", "other#bbbbbb"},
+				Related:    []string{"ralvadeck#cccccc"},
+				Body:       "Body that stays data.\n",
+				Blocked:    true,
+				CreatedAt:  timestamppb.New(day(1)),
+				DoneAt:     timestamppb.New(day(2)),
 			},
 		},
 		{
@@ -162,41 +142,51 @@ func TestNewItem(t *testing.T) {
 				Path:     "pending/aaaaaa-new.md",
 				Body:     "Body.\n",
 			},
-			want: map[string]string{
-				"id":         `"aaaaaa"`,
-				"project":    `"ralvadeck"`,
-				"title":      `"New"`,
-				"priority":   `"p2"`,
-				"section":    `"api"`,
-				"state":      `"pending"`,
-				"resolution": `""`,
-				"path":       `"pending/aaaaaa-new.md"`,
-				"topics":     `[]`,
-				"blocked_by": `[]`,
-				"related":    `[]`,
-				"body":       `"Body.\n"`,
-				"blocked":    `false`,
-				"created_at": `null`,
-				"done_at":    `null`,
+			want: &backlogv1.Item{
+				Id:       "aaaaaa",
+				Project:  "ralvadeck",
+				Title:    "New",
+				Priority: backlogv1.Priority_PRIORITY_P2,
+				Section:  "api",
+				State:    backlogv1.State_STATE_PENDING,
+				Path:     "pending/aaaaaa-new.md",
+				Body:     "Body.\n",
 			},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := fields(t, NewItem(tc.in))
-			if len(got) != len(tc.want) {
-				t.Fatalf("got fields %v, want %d fields", fieldNames(got), len(tc.want))
+			got, err := NewItem(tc.in)
+			if err != nil {
+				t.Fatalf("NewItem: %v", err)
 			}
-			for name, want := range tc.want {
-				raw, ok := got[name]
-				if !ok {
-					t.Errorf("missing field %q", name)
-					continue
-				}
-				if string(raw) != want {
-					t.Errorf("%s = %s, want %s", name, raw, want)
-				}
+			if !proto.Equal(got, tc.want) {
+				t.Errorf("NewItem = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// An enum the wire does not name fails here rather than reaching the portal as
+// STATE_UNSPECIFIED, where the error would name the snapshot and not the item.
+func TestNewItemRejectsUnknownEnums(t *testing.T) {
+	t.Parallel()
+	base := backlog.Item{ID: "aaaaaa", Title: "x", Section: "api"}
+	unknownPriority := base
+	unknownPriority.Priority = "p9"
+	unknownPriority.State = backlog.StatePending
+	unknownState := base
+	unknownState.Priority = backlog.P0
+	unknownState.State = "frozen"
+	for name, in := range map[string]backlog.Item{
+		"priority": unknownPriority,
+		"state":    unknownState,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if _, err := NewItem(in); err == nil {
+				t.Fatal("NewItem accepted an unknown enum")
 			}
 		})
 	}
@@ -220,7 +210,7 @@ func TestForbiddenFrontmatterKeysNeverReachTheItem(t *testing.T) {
 			writeFile(t, root, "pending/aaaaaa-x.md", doc)
 			_, err := backlog.List(t.Context(), root, backlog.Filter{})
 			if !errors.Is(err, backlog.ErrInvalidFrontmatter) {
-				t.Fatalf("ListItems = %v, want ErrInvalidFrontmatter", err)
+				t.Fatalf("List = %v, want ErrInvalidFrontmatter", err)
 			}
 		})
 	}
@@ -252,23 +242,26 @@ func TestRenameMapsTheNewStateAndBothDates(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("got %d items, want 1", len(items))
 	}
-	got := NewItem(items[0])
-	if got.State != "done" {
-		t.Errorf("State = %q, want done", got.State)
+	got, err := NewItem(items[0])
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got.Path != "done/k7f3qz-ship-it.md" {
-		t.Errorf("Path = %q, want the new folder", got.Path)
+	if got.GetState() != backlogv1.State_STATE_DONE {
+		t.Errorf("State = %v, want STATE_DONE", got.GetState())
 	}
-	if got.CreatedAt == nil || !got.CreatedAt.Equal(day(1)) {
-		t.Errorf("CreatedAt = %v, want the first commit %v", got.CreatedAt, day(1))
+	if got.GetPath() != "done/k7f3qz-ship-it.md" {
+		t.Errorf("Path = %q, want the new folder", got.GetPath())
 	}
-	if got.DoneAt == nil || !got.DoneAt.Equal(day(2)) {
-		t.Errorf("DoneAt = %v, want the move %v", got.DoneAt, day(2))
+	if !got.GetCreatedAt().AsTime().Equal(day(1)) {
+		t.Errorf("CreatedAt = %v, want the first commit %v", got.GetCreatedAt(), day(1))
 	}
-	if got.Body != "Body that stays the same across the move.\n" {
-		t.Errorf("Body = %q, want it verbatim", got.Body)
+	if !got.GetDoneAt().AsTime().Equal(day(2)) {
+		t.Errorf("DoneAt = %v, want the move %v", got.GetDoneAt(), day(2))
 	}
-	if !slices.Equal(got.Topics, []string{"push"}) {
-		t.Errorf("Topics = %v, want [push]", got.Topics)
+	if got.GetBody() != "Body that stays the same across the move.\n" {
+		t.Errorf("Body = %q, want it verbatim", got.GetBody())
+	}
+	if !slices.Equal(got.GetTopics(), []string{"push"}) {
+		t.Errorf("Topics = %v, want [push]", got.GetTopics())
 	}
 }
