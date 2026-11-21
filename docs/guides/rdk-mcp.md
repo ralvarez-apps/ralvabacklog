@@ -23,6 +23,10 @@ rdk mcp --root ~/repo/docs/backlog
 `--root` defaults to `docs/backlog`; `RDK_ROOT` sets it too. Stdout carries the
 protocol and stays clean; logs go to stderr.
 
+The server keeps the git dates of the checkout between calls, keyed by HEAD, so
+`list_items` and `get_item` walk the history once per commit rather than once per
+call. A new commit moves HEAD and the next call walks again.
+
 ## Register it in a client
 
 ```sh

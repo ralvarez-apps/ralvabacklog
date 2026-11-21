@@ -13,7 +13,39 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"go.ralva.dev/autobacklog/gitdates"
 )
+
+// Reader reads items and remembers the git dates of a checkout between calls,
+// keyed by HEAD. A long-lived process (the MCP server) keeps one; a CLI
+// invocation calls ListItems or GetItem directly.
+type Reader struct {
+	cache gitdates.Cache
+}
+
+// NewReader returns a Reader with an empty date cache.
+func NewReader() *Reader { return &Reader{} }
+
+// ListItems is ListItems with the dates served from the reader's cache.
+func (r *Reader) ListItems(ctx context.Context, root string, f Filter) ([]Item, error) {
+	return listItems(ctx, root, f, r.dates)
+}
+
+// GetItem is GetItem with the dates served from the reader's cache.
+func (r *Reader) GetItem(ctx context.Context, root string, ref Ref) (Item, error) {
+	return getItem(ctx, root, ref, r.dates)
+}
+
+// dates is the reader's cache as a dateSource, with the error annotated like
+// datesOf.
+func (r *Reader) dates(ctx context.Context, root string) (map[string]gitdates.Dates, error) {
+	dates, err := r.cache.ForTree(ctx, root)
+	if err != nil {
+		return nil, fmt.Errorf("git dates: %w", err)
+	}
+	return dates, nil
+}
 
 // ListProjects returns the project declared in root/project.md.
 func ListProjects(root string) ([]Project, error) {
@@ -26,6 +58,10 @@ func ListProjects(root string) ([]Project, error) {
 
 // ListItems returns the items in root that match f, ordered by state, then id.
 func ListItems(ctx context.Context, root string, f Filter) ([]Item, error) {
+	return listItems(ctx, root, f, datesOf)
+}
+
+func listItems(ctx context.Context, root string, f Filter, source dateSource) ([]Item, error) {
 	proj, err := readProject(root)
 	if err != nil {
 		return nil, err
@@ -35,7 +71,7 @@ func ListItems(ctx context.Context, root string, f Filter) ([]Item, error) {
 		return nil, errors.Join(errs...)
 	}
 	states := stateIndex(entries)
-	dates, err := datesOf(ctx, root)
+	dates, err := source(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -58,6 +94,10 @@ func ListItems(ctx context.Context, root string, f Filter) ([]Item, error) {
 
 // GetItem returns an item by reference.
 func GetItem(ctx context.Context, root string, ref Ref) (Item, error) {
+	return getItem(ctx, root, ref, datesOf)
+}
+
+func getItem(ctx context.Context, root string, ref Ref, source dateSource) (Item, error) {
 	proj, err := readProject(root)
 	if err != nil {
 		return Item{}, err
@@ -78,7 +118,7 @@ func GetItem(ctx context.Context, root string, ref Ref) (Item, error) {
 		return Item{}, err
 	}
 	item.Blocked = isBlocked(item, stateIndex(entries))
-	dates, err := datesOf(ctx, root)
+	dates, err := source(ctx, root)
 	if err != nil {
 		return Item{}, err
 	}

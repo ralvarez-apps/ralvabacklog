@@ -12,6 +12,7 @@ import (
 
 	"go.ralva.dev/lib/mcpserver"
 
+	"go.ralva.dev/autobacklog/backlog"
 	mcpschema "go.ralva.dev/autobacklog/contracts/schema/mcp"
 )
 
@@ -61,7 +62,7 @@ func NewServer(opts Options) (*mcpserver.Server, error) {
 		Messages:     backlogMessages,
 	})
 	schemas := mcpserver.NewSchemaSet(mcpschema.FS, ".")
-	h := &handlers{root: opts.Root}
+	h := &handlers{root: opts.Root, reader: backlog.NewReader()}
 
 	tools := h.readTools()
 	if !opts.ReadOnly {

@@ -15,7 +15,8 @@ import (
 // handlers drive backlog for each tool. Every handler returns its library
 // error through backlog.Classify, so the agent sees a corekit kind and not the cause.
 type handlers struct {
-	root string
+	root   string
+	reader *backlog.Reader
 }
 
 func (h *handlers) readTools() []tool {
@@ -114,7 +115,7 @@ func (h *handlers) listItems(ctx context.Context, raw json.RawMessage) (any, err
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
-	items, err := backlog.ListItems(ctx, h.root, backlog.Filter{
+	items, err := h.reader.ListItems(ctx, h.root, backlog.Filter{
 		States:     a.States,
 		Priorities: a.Priorities,
 		Section:    a.Section,
@@ -140,7 +141,7 @@ func (h *handlers) getItem(ctx context.Context, raw json.RawMessage) (any, error
 	if err != nil {
 		return nil, err
 	}
-	it, err := backlog.GetItem(ctx, h.root, ref)
+	it, err := h.reader.GetItem(ctx, h.root, ref)
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}

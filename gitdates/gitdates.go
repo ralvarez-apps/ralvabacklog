@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-git/go-git/v5"
@@ -26,6 +27,86 @@ type Dates struct {
 // the file was added; an empty to means it was deleted.
 type fileChange struct {
 	from, to string
+}
+
+// cacheKey identifies one tree: its repo root and its prefix in the work tree.
+type cacheKey struct {
+	root   string
+	prefix string
+}
+
+// Cache remembers the dates of a tree between calls, keyed by the repo root, the
+// prefix and HEAD. A long-lived process (the MCP server) keeps one; a new commit
+// moves HEAD and drops the entry, so a cached listing is never stale.
+//
+// The returned maps are shared: callers must not modify them. The zero value is
+// ready to use and safe for concurrent calls.
+type Cache struct {
+	mu      sync.Mutex
+	entries map[cacheKey]cachedTree
+}
+
+// cachedTree is the dates of one prefix at one HEAD.
+type cachedTree struct {
+	head  plumbing.Hash
+	dates map[string]Dates
+}
+
+// treeRef is where a directory sits: its repo, that repo's HEAD and the prefix
+// of the directory in the work tree.
+type treeRef struct {
+	root   string
+	repo   *git.Repository
+	head   plumbing.Hash
+	prefix string
+}
+
+// ForTree returns the dates of every file under dir. It is ForTree with a cache:
+// a second call against the same HEAD does no history walk.
+func (c *Cache) ForTree(ctx context.Context, dir string) (map[string]Dates, error) {
+	ref, ok, err := resolveTree(dir)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return map[string]Dates{}, nil
+	}
+	key := cacheKey{root: ref.root, prefix: ref.prefix}
+	c.mu.Lock()
+	entry, hit := c.entries[key]
+	c.mu.Unlock()
+	if hit && entry.head == ref.head {
+		return entry.dates, nil
+	}
+	dates, err := ref.dates(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	if c.entries == nil {
+		c.entries = make(map[cacheKey]cachedTree)
+	}
+	c.entries[key] = cachedTree{head: ref.head, dates: dates}
+	c.mu.Unlock()
+	return dates, nil
+}
+
+// dates walks the history of the tree and returns its files keyed by their path
+// relative to its prefix.
+func (t treeRef) dates(ctx context.Context) (map[string]Dates, error) {
+	tracked, err := walk(ctx, t.repo, t.head, t.prefix)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]Dates, len(tracked))
+	for path, dates := range tracked {
+		rel, ok := underPrefix(path, t.prefix)
+		if !ok {
+			continue
+		}
+		out[rel] = dates
+	}
+	return out, nil
 }
 
 // ForFile returns the dates of file, following renames backwards like
@@ -117,47 +198,47 @@ func follow(ctx context.Context, repo *git.Repository, from plumbing.Hash, name 
 // A dir outside a git work tree, or a repo without commits, returns an empty map
 // and no error. Files that no commit touches are absent from the map.
 func ForTree(ctx context.Context, dir string) (map[string]Dates, error) {
-	abs, err := filepath.Abs(dir)
+	ref, ok, err := resolveTree(dir)
 	if err != nil {
 		return nil, err
 	}
-	root, ok := WorktreeRoot(abs)
 	if !ok {
 		return map[string]Dates{}, nil
 	}
+	return ref.dates(ctx)
+}
+
+// resolveTree finds the repo and HEAD that hold dir. ok is false when dir is
+// outside a git work tree or the repo has no commits, so there are no dates.
+func resolveTree(dir string) (ref treeRef, ok bool, err error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return treeRef{}, false, err
+	}
+	root, ok := WorktreeRoot(abs)
+	if !ok {
+		return treeRef{}, false, nil
+	}
 	repo, err := git.PlainOpen(root)
 	if err != nil {
-		return nil, err
+		return treeRef{}, false, err
 	}
 	head, err := repo.Head()
 	if errors.Is(err, plumbing.ErrReferenceNotFound) {
-		return map[string]Dates{}, nil
+		return treeRef{}, false, nil
 	}
 	if err != nil {
-		return nil, err
+		return treeRef{}, false, err
 	}
 	prefix, err := filepath.Rel(root, abs)
 	if err != nil {
-		return nil, err
+		return treeRef{}, false, err
 	}
 	prefix = filepath.ToSlash(prefix)
 	if prefix == "." {
 		prefix = ""
 	}
-
-	tracked, err := walk(ctx, repo, head.Hash(), prefix)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]Dates, len(tracked))
-	for path, dates := range tracked {
-		rel, ok := underPrefix(path, prefix)
-		if !ok {
-			continue
-		}
-		out[rel] = dates
-	}
-	return out, nil
+	return treeRef{root: root, repo: repo, head: head.Hash(), prefix: prefix}, true, nil
 }
 
 // underPrefix reports whether path is under prefix and returns it relative to

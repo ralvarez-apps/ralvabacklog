@@ -163,6 +163,9 @@ func isBlocked(item Item, states map[string]State) bool {
 	return false
 }
 
+// dateSource returns the git dates of every file under a backlog root.
+type dateSource func(context.Context, string) (map[string]gitdates.Dates, error)
+
 // datesOf reads the git dates of every file under root in one pass over the
 // history. A listing asks once, not once per item: the walk costs a diff per
 // commit either way, and per-item walks multiply it by the number of files.

@@ -283,6 +283,53 @@ func TestFileChangesSeeOnlyThePrefix(t *testing.T) {
 	}
 }
 
+// A listing of one HEAD walks once; a new commit moves HEAD and the next listing
+// walks again. A canceled context proves the hit: a walk would return it.
+func TestCacheHitsTheSameHeadAndDropsOnAMove(t *testing.T) {
+	t.Parallel()
+	dir, repo := initRepo(t)
+	backlog := filepath.Join(dir, "docs", "backlog")
+	pending := filepath.Join(backlog, "pending", "k7f3qz-x.md")
+	done := filepath.Join(backlog, "done", "k7f3qz-x.md")
+	const body = "---\ntitle: x\n---\nbody\n"
+
+	writeFile(t, pending, body)
+	commitAt(t, repo, day(1))
+
+	var cache Cache
+	if _, err := cache.ForTree(t.Context(), backlog); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	cached, err := cache.ForTree(ctx, backlog)
+	if err != nil {
+		t.Fatalf("second ForTree walked: %v", err)
+	}
+	if !cached["pending/k7f3qz-x.md"].CreatedAt.Equal(day(1)) {
+		t.Fatalf("cached dates = %+v", cached)
+	}
+
+	if err := os.Remove(pending); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, done, body)
+	commitAt(t, repo, day(2))
+
+	if _, err := cache.ForTree(ctx, backlog); !errors.Is(err, context.Canceled) {
+		t.Fatalf("after a commit, ForTree = %v, want a walk and context.Canceled", err)
+	}
+	fresh, err := cache.ForTree(t.Context(), backlog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved, ok := fresh["done/k7f3qz-x.md"]
+	if !ok || !moved.DoneAt.Equal(day(2)) {
+		t.Fatalf("fresh dates = %+v", fresh)
+	}
+}
+
 func TestForTreeStopsWhenTheContextIsCancelled(t *testing.T) {
 	t.Parallel()
 	dir, repo := initRepo(t)
