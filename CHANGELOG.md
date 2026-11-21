@@ -13,3 +13,4 @@
 - Flatten the packages to the module root (`backlog/`, `gitdates/`, `portal/`), move the MCP adapter to `internal/mcp/` and the tool schemas to `contracts/schema/mcp/`, and rename `push` to `portal`, `ItemFromBacklog` to `NewItem` and the `backlog.NewItem` struct to `Draft` (ADR 0009).
 - Add `rdk --version`: it prints the module version and the short VCS revision from `debug.ReadBuildInfo`, so a stale shim or `GOBIN` binary is visible.
 - Cache the git dates of a listing by HEAD: the MCP server keeps them in `gitdates.Cache` (through `backlog.Reader`) and drops them when HEAD moves, so `list_items` and `get_item` walk the history once per commit instead of once per call.
+- Bump `go.ralva.dev/lib/mcpserver` to v0.14.0: the client config package moved from `config` to `clientconfig` and `rdk mcp install` follows it.
