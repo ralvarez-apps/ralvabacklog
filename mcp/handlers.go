@@ -125,7 +125,7 @@ func (h *handlers) listItems(ctx context.Context, raw json.RawMessage) (any, err
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
-	items, err := backlog.ListItems(ctx, h.root, backlog.Filter{
+	items, err := backlog.List(ctx, h.root, backlog.Filter{
 		States:     a.States,
 		Priorities: a.Priorities,
 		Section:    a.Section,
@@ -151,7 +151,7 @@ func (h *handlers) getItem(ctx context.Context, raw json.RawMessage) (any, error
 	if err != nil {
 		return nil, err
 	}
-	it, err := backlog.GetItem(ctx, h.root, ref)
+	it, err := backlog.Get(ctx, h.root, ref)
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}

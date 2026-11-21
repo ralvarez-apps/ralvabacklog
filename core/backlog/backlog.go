@@ -24,8 +24,8 @@ func ListProjects(root string) ([]Project, error) {
 	return []Project{proj}, nil
 }
 
-// ListItems returns the items in root that match f, ordered by state, then id.
-func ListItems(ctx context.Context, root string, f Filter) ([]Item, error) {
+// List returns the items in root that match f, ordered by state, then id.
+func List(ctx context.Context, root string, f Filter) ([]Item, error) {
 	proj, err := readProject(root)
 	if err != nil {
 		return nil, err
@@ -56,8 +56,8 @@ func ListItems(ctx context.Context, root string, f Filter) ([]Item, error) {
 	return items, nil
 }
 
-// GetItem returns an item by reference.
-func GetItem(ctx context.Context, root string, ref Ref) (Item, error) {
+// Get returns an item by reference.
+func Get(ctx context.Context, root string, ref Ref) (Item, error) {
 	proj, err := readProject(root)
 	if err != nil {
 		return Item{}, err
