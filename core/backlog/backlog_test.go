@@ -81,7 +81,7 @@ func TestListProjects(t *testing.T) {
 
 func TestListItemsOrderAndDerivedFields(t *testing.T) {
 	t.Parallel()
-	items, err := ListItems(fixture(t), Filter{})
+	items, err := ListItems(t.Context(), fixture(t), Filter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestListItemsFilters(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			items, err := ListItems(root, tc.f)
+			items, err := ListItems(t.Context(), root, tc.f)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -138,17 +138,17 @@ func TestListItemsFilters(t *testing.T) {
 func TestGetItem(t *testing.T) {
 	t.Parallel()
 	root := fixture(t)
-	it, err := GetItem(root, Ref{ID: "aaaaaa"})
+	it, err := GetItem(t.Context(), root, Ref{ID: "aaaaaa"})
 	if err != nil || it.Title != "Export backlog to JSON" || !it.Blocked {
 		t.Fatalf("GetItem = %+v, %v", it, err)
 	}
-	if _, err := GetItem(root, Ref{Project: "ralvadeck", ID: "bbbbbb"}); err != nil {
+	if _, err := GetItem(t.Context(), root, Ref{Project: "ralvadeck", ID: "bbbbbb"}); err != nil {
 		t.Fatalf("qualified ref: %v", err)
 	}
-	if _, err := GetItem(root, Ref{Project: "other", ID: "bbbbbb"}); !errors.Is(err, ErrItemNotFound) {
+	if _, err := GetItem(t.Context(), root, Ref{Project: "other", ID: "bbbbbb"}); !errors.Is(err, ErrItemNotFound) {
 		t.Fatalf("other project: got %v, want ErrItemNotFound", err)
 	}
-	if _, err := GetItem(root, Ref{ID: "zzzzzz"}); !errors.Is(err, ErrItemNotFound) {
+	if _, err := GetItem(t.Context(), root, Ref{ID: "zzzzzz"}); !errors.Is(err, ErrItemNotFound) {
 		t.Fatalf("missing id: got %v, want ErrItemNotFound", err)
 	}
 }
@@ -157,7 +157,7 @@ func TestGetItemDuplicateID(t *testing.T) {
 	t.Parallel()
 	root := fixture(t)
 	writeFile(t, root, "active/bbbbbb-copy.md", "---\ntitle: Copy\npriority: p2\nsection: api\n---\n")
-	if _, err := GetItem(root, Ref{ID: "bbbbbb"}); !errors.Is(err, ErrDuplicateID) {
+	if _, err := GetItem(t.Context(), root, Ref{ID: "bbbbbb"}); !errors.Is(err, ErrDuplicateID) {
 		t.Fatalf("got %v, want ErrDuplicateID", err)
 	}
 }
@@ -171,7 +171,7 @@ func TestMissingRootOrProject(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, "project.md")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ListItems(root, Filter{}); !errors.Is(err, ErrRootNotFound) {
+	if _, err := ListItems(t.Context(), root, Filter{}); !errors.Is(err, ErrRootNotFound) {
 		t.Fatalf("missing project.md: got %v", err)
 	}
 }
@@ -289,7 +289,7 @@ func TestAddRejectsInvalidInput(t *testing.T) {
 			if _, err := Add(root, tc.in); !errors.Is(err, tc.want) {
 				t.Fatalf("got %v, want %v", err, tc.want)
 			}
-			items, err := ListItems(root, Filter{})
+			items, err := ListItems(t.Context(), root, Filter{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -307,7 +307,7 @@ func TestTransitions(t *testing.T) {
 	original := firstItem
 	assertState := func(step string, want State) {
 		t.Helper()
-		it, err := GetItem(root, ref)
+		it, err := GetItem(t.Context(), root, ref)
 		if err != nil {
 			t.Fatalf("%s: %v", step, err)
 		}

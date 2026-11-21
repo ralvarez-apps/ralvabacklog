@@ -109,12 +109,12 @@ type listItemsArgs struct {
 	Blocked    *bool              `json:"blocked"`
 }
 
-func (h *handlers) listItems(_ context.Context, raw json.RawMessage) (any, error) {
+func (h *handlers) listItems(ctx context.Context, raw json.RawMessage) (any, error) {
 	var a listItemsArgs
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
-	items, err := backlog.ListItems(h.root, backlog.Filter{
+	items, err := backlog.ListItems(ctx, h.root, backlog.Filter{
 		States:     a.States,
 		Priorities: a.Priorities,
 		Section:    a.Section,
@@ -135,12 +135,12 @@ type refArgs struct {
 	Ref string `json:"ref"`
 }
 
-func (h *handlers) getItem(_ context.Context, raw json.RawMessage) (any, error) {
+func (h *handlers) getItem(ctx context.Context, raw json.RawMessage) (any, error) {
 	ref, err := refFrom(raw)
 	if err != nil {
 		return nil, err
 	}
-	it, err := backlog.GetItem(h.root, ref)
+	it, err := backlog.GetItem(ctx, h.root, ref)
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}
@@ -232,6 +232,7 @@ func (h *handlers) set(_ context.Context, raw json.RawMessage) (any, error) {
 	patch.Topics = a.Topics
 	patch.BlockedBy = a.BlockedBy
 	patch.Related = a.Related
+	//nolint:contextcheck // writes are short and run under the lock; only a listing is cancelable
 	it, err := backlog.Set(h.root, ref, patch)
 	if err != nil {
 		return nil, backlog.Classify(err)
@@ -275,6 +276,7 @@ func decode(raw json.RawMessage, v any) error {
 
 // invalid returns a corekit KindInvalid error that names the offending argument.
 func invalid(pointer, message string) error {
+	//nolint:wrapcheck // errkind.Invalid builds the typed error here; there is no cause to wrap
 	return errkind.Invalid([]errkind.Issue{{
 		Pointer:  pointer,
 		Code:     "invalid",

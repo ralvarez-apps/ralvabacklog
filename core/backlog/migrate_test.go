@@ -102,7 +102,7 @@ func TestWriteMigrationCreatesAValidBacklog(t *testing.T) {
 	if projects[0].Slug != "finance" || strings.Join(projects[0].Sections, ",") != "bus,ops,unsorted" {
 		t.Fatalf("project: %+v", projects[0])
 	}
-	all, err := ListItems(root, Filter{})
+	all, err := ListItems(t.Context(), root, Filter{})
 	if err != nil {
 		t.Fatal(err)
 	}
