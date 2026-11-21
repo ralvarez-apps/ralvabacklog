@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"go.ralva.dev/lib/errkind"
@@ -33,6 +35,8 @@ const (
 	// mcpCommandName is the subcommand that serves MCP and the one install
 	// registers in a client's config.
 	mcpCommandName = "mcp"
+	// shortRevision is how many characters of the VCS revision --version shows.
+	shortRevision = 7
 )
 
 // usageError marks a bad invocation, so the exit code is 2 and not a data error.
@@ -92,6 +96,47 @@ func exitCode(err error) int {
 	}
 }
 
+// buildVersion reports the module version and the VCS revision that
+// debug.ReadBuildInfo records. A build from a checkout says "(devel)" and may
+// carry a revision; a binary installed from a version tag carries the tag and no
+// revision.
+func buildVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "(devel)"
+	}
+	version := strings.TrimSuffix(info.Main.Version, "+dirty")
+	if version == "" {
+		version = "(devel)"
+	}
+	if revision := vcsRevision(info); revision != "" {
+		return version + " (" + revision + ")"
+	}
+	return version
+}
+
+// vcsRevision returns the short revision, marked as dirty when the work tree had
+// uncommitted changes at build time.
+func vcsRevision(info *debug.BuildInfo) string {
+	var revision string
+	var dirty bool
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs.revision":
+			revision = setting.Value
+		case "vcs.modified":
+			dirty = setting.Value == "true"
+		}
+	}
+	if len(revision) > shortRevision {
+		revision = revision[:shortRevision]
+	}
+	if dirty {
+		revision += "-dirty"
+	}
+	return revision
+}
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -111,6 +156,7 @@ func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:           commandName,
 		Short:         "Manage the per-item markdown backlog of a repo",
+		Version:       buildVersion(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          usageArgs(cobra.NoArgs),

@@ -11,3 +11,4 @@
 - Register the `rdk` MCP server in `.mcp.json` with `rdk mcp install --read-only`, move `opencode.json` to the `mcp.servers` layout OpenCode 2 writes, and document the install, `PATH` and shim caveats in the MCP guide.
 - Add `portal` and its `NewItem` mapping: the parsed item becomes the portal's `Item`, with the state and path from the folder, the dates from git, empty arrays instead of null, and null dates for an item no commit has seen yet.
 - Flatten the packages to the module root (`backlog/`, `gitdates/`, `portal/`), move the MCP adapter to `internal/mcp/` and the tool schemas to `contracts/schema/mcp/`, and rename `push` to `portal`, `ItemFromBacklog` to `NewItem` and the `backlog.NewItem` struct to `Draft` (ADR 0009).
+- Add `rdk --version`: it prints the module version and the short VCS revision from `debug.ReadBuildInfo`, so a stale shim or `GOBIN` binary is visible.

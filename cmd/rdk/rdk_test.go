@@ -116,6 +116,17 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
+func TestVersionFlag(t *testing.T) {
+	code, out, errOut := rdk(t, "--version")
+	if code != exitOK {
+		t.Fatalf("--version exit = %d, stderr = %s", code, errOut)
+	}
+	const prefix = "rdk version "
+	if !strings.HasPrefix(out, prefix) || strings.TrimSpace(out) == strings.TrimSpace(prefix) {
+		t.Fatalf("--version output = %q", out)
+	}
+}
+
 func TestTransitionConflictAndCheck(t *testing.T) {
 	root := newRoot(t)
 	code, out, _ := rdk(t, "add", "First", "--section", "api", "--root", root, "--output", "json")

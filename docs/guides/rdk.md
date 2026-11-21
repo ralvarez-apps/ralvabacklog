@@ -34,6 +34,7 @@ The backlog root defaults to `docs/backlog`. Set it with `--root <dir>` or the
 | `rdk list [filters]` | List items by state, priority, section, topic or blocked |
 | `rdk check` | Validate the whole backlog |
 | `rdk migrate <list.md>` | Convert a list-style backlog (`Doing`/`Next`/`Done`) into item files |
+| `rdk --version` | Print the module version and the short VCS revision |
 
 `<ref>` is an id such as `k7f3qz`, or `<project>#<id>` for another project.
 
