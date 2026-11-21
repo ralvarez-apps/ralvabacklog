@@ -223,6 +223,8 @@ github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zI
 github.com/yosida95/uritemplate/v3 v3.0.2/go.mod h1:ILOh0sOhIJR3+L/8afwt/kE++YT040gmv5BQTMR2HP4=
 go.ralva.dev/lib/config v0.7.0 h1:suj0/piEVjLcWBL+rlP89TADU+KdYEaBlxNOG6Y5mH4=
 go.ralva.dev/lib/config v0.7.0/go.mod h1:VSlrdopT+aZWj1YFOC7MmWtTCE787674Jbu5P8rRRkU=
+go.ralva.dev/lib/config v0.8.1 h1:tMEj+byuQD/bK/SDErgP8nbGabm2Xn6/4wbxSlAZmkc=
+go.ralva.dev/lib/config v0.8.1/go.mod h1:VSlrdopT+aZWj1YFOC7MmWtTCE787674Jbu5P8rRRkU=
 go.ralva.dev/lib/config/viper v0.1.2 h1:anP1QjHrvb+zAj7Nx9pmtNtNQbiD5G8+IxRN61CyG/M=
 go.ralva.dev/lib/config/viper v0.1.2/go.mod h1:cTyx1Fpfrvh0CWYChP06mTPX1iZiZjRJFn+H5vgGJr0=
 go.ralva.dev/lib/errkind v0.7.0 h1:US9hH+5v/ClNb5HhSv239Hlf5TovWPXFu0Zgds7i9mo=

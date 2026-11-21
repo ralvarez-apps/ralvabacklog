@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- The config directory and path expansion come from `go.ralva.dev/lib/config`
+  (`AppConfigDir`/`Expand`), so a `~` or `$VAR` in a repo path is resolved by the shared helper and an
+  unset variable is still an error.
 - Adopt `go.ralva.dev/lib/term/cli`'s root scaffold: `rdk` builds its tree with `cli.NewRoot` and exits
   through `cli.Run`, passing `backlog.Classify` as the classifier, so the local exit-code switch and
   `buildVersion` are gone. `rdk --version` now prints `rdk <version> (commit ..., built ..., go...)`

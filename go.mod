@@ -8,7 +8,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
-	go.ralva.dev/lib/config v0.7.0
+	go.ralva.dev/lib/config v0.8.1
 	go.ralva.dev/lib/config/viper v0.1.2
 	go.ralva.dev/lib/errkind v0.7.0
 	go.ralva.dev/lib/mcpserver v0.14.0

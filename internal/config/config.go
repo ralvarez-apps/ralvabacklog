@@ -12,7 +12,7 @@ package config
 import (
 	"errors"
 	"fmt"
-	"os"
+	libconfig "go.ralva.dev/lib/config"
 	"path/filepath"
 	"strings"
 	"time"
@@ -69,7 +69,7 @@ var (
 	ErrUnknownVisibility = errors.New("unknown visibility")
 	// ErrUnsetVariable is wrapped when a repo path names a variable that is not
 	// set: a missing HOME must not become an empty path.
-	ErrUnsetVariable = errors.New("unset variable")
+	ErrUnsetVariable = libconfig.ErrUnsetVariable
 	// ErrRemoteRepo is wrapped when a repo path is a git remote. A push reads a
 	// local checkout, so the registry names paths, not URLs.
 	ErrRemoteRepo = errors.New("remote repo, clone it and use the local path")
@@ -78,9 +78,13 @@ var (
 // Load reads the configuration, with flags bound by name, and returns it
 // normalized: paths expanded and every visibility defaulted.
 func Load(flags *pflag.FlagSet) (*Config, error) {
+	dir, err := libconfig.AppConfigDir(service)
+	if err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
 	cfg, err := viperconfig.Load(viperconfig.Options[Config]{
 		Service: service,
-		Dirs:    dirs(),
+		Dirs:    []string{dir},
 		Defaults: map[string]any{
 			"portal":    "",
 			"token-env": DefaultTokenEnv,
@@ -158,47 +162,18 @@ func (c *Config) normalize() error {
 // remote. Relative paths are left for Repo.RootDir, which joins them from the
 // working directory.
 func resolvePath(raw string) (string, error) {
-	var missing []string
-	expanded := os.Expand(strings.TrimSpace(raw), func(name string) string {
-		value, ok := os.LookupEnv(name)
-		if !ok {
-			missing = append(missing, name)
-		}
-		return value
-	})
-	if len(missing) > 0 {
-		return "", fmt.Errorf("%w: %s", ErrUnsetVariable, strings.Join(missing, ", "))
+	expanded, err := libconfig.Expand(strings.TrimSpace(raw))
+	if err != nil {
+		return "", fmt.Errorf("resolve path: %w", err)
 	}
 	if strings.Contains(expanded, "://") || strings.HasPrefix(expanded, "git@") {
 		return "", fmt.Errorf("%w: %s", ErrRemoteRepo, expanded)
 	}
-	return expandHome(expanded), nil
+	return expanded, nil
 }
 
-// dirs is where rdk.toml is looked for. It follows the XDG convention, which the
-// house default search path (/etc) does not.
+// dirs is where rdk.toml is looked for: the XDG per-user config directory,
+// which the house default search path (/etc) does not cover.
 func dirs() []string {
-	base := ""
-	if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" {
-		base = xdg
-	} else if home, err := os.UserHomeDir(); err == nil {
-		base = filepath.Join(home, ".config")
-	}
-	if base == "" {
-		return nil
-	}
-	return []string{filepath.Join(base, service)}
-}
-
-// expandHome turns a leading ~ into the home directory, the only expansion rdk
-// makes; everything else stays as written.
-func expandHome(path string) string {
-	if path != "~" && !strings.HasPrefix(path, "~/") {
-		return path
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return path
-	}
-	return filepath.Join(home, strings.TrimPrefix(path, "~"))
+	return libconfig.AppConfigDirs(service)
 }
