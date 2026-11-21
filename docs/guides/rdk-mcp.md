@@ -42,11 +42,18 @@ the two shapes the clients read:
 
 ```json
 // opencode.json (OpenCode)
-{ "mcp": { "rdk": { "type": "local", "command": ["rdk", "mcp", "--read-only"], "enabled": true } } }
+{ "mcp": { "servers": { "rdk": { "type": "local", "command": ["rdk", "mcp", "--read-only"] } } } }
 ```
 
-`rdk` must be on `PATH` (the client launches it, not you), so `go install
-./cmd/rdk` first. Start with `--read-only` until you trust the agent with writes.
+`rdk` must be on `PATH` (the client launches it, not you), so `task install` (`go
+install ./cmd/rdk`) first, and again after each change you want the clients to see.
+It lands in `GOBIN`, which mise puts on `PATH` with the Go toolchain. A `go:` pin of
+`rdk` in the global mise config installs a copy at one commit, and a mise shim for it
+fails with "No version is set for shim" in a directory where that pin does not apply;
+the binary in `GOBIN` has no such dependency. The client starts the server when a
+session starts, so restart the session after installing. To check it by hand, send
+`initialize`, then `tools/call` with `list_projects`, on the stdin of `rdk mcp`.
+Start with `--read-only` until you trust the agent with writes.
 
 ## Tools
 
