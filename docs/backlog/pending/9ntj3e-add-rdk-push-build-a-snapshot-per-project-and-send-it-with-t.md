@@ -20,6 +20,9 @@ The wire type is `portal.Item`, mapped by `portal.NewItem` (ADR 0011), so the pu
 ralvadocket's generated client (ralvadocket#zfq9pn). When that client is tagged, a new ADR replaces the DTO
 and `NewItem` is the only code that changes.
 
+Keep the transport replaceable (2r6b12): the HTTP call sits in a thin client, not in `portal.Item`
+or `NewItem`, so an RPC transport to the portal can be added without touching the mapping.
+
 Done when a push against a dev portal shows the estate and a second push reports no change.
 
 Origin: `docs/designs/2026-11-04-ralvadocket-unification.md` in `ralvarez-apps/autoreports` (the unification design), plus the master plan `docs/plans/2026-11-04-ralvadocket-split-plan.md` there.
