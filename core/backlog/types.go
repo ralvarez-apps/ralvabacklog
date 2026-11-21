@@ -65,8 +65,8 @@ type Filter struct {
 	Blocked    *bool
 }
 
-// NewItem holds the data to create an item with Add.
-type NewItem struct {
+// Draft holds the data to create an item with Add.
+type Draft struct {
 	Title     string
 	Priority  Priority
 	Section   string

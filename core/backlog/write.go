@@ -16,7 +16,7 @@ const maxIDAttempts = 10
 var allStates = []State{StatePending, StateActive, StateDone, StateArchive}
 
 // Add creates an item in pending/ with a random id, under the write lock.
-func Add(root string, in NewItem) (Item, error) {
+func Add(root string, in Draft) (Item, error) {
 	var out Item
 	err := withWriteLock(root, func(proj Project, _ []entry, states map[string]State) error {
 		fm := itemFrontmatter{

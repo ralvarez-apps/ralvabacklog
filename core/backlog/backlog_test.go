@@ -249,7 +249,7 @@ func TestAddCreatesPendingItem(t *testing.T) {
 	const body = "Created body.\n"
 	it, err := Add(
 		root,
-		NewItem{Title: "Export backlog to JSON", Priority: P2, Section: "api", Topics: []string{"export"}, Body: body},
+		Draft{Title: "Export backlog to JSON", Priority: P2, Section: "api", Topics: []string{"export"}, Body: body},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -270,15 +270,15 @@ func TestAddRejectsInvalidInput(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name string
-		in   NewItem
+		in   Draft
 		want error
 	}{
-		{"unknown section", NewItem{Title: "x", Priority: P2, Section: "nope"}, ErrUnknownSection},
-		{"bad priority", NewItem{Title: "x", Priority: "p9", Section: "api"}, ErrInvalidFrontmatter},
-		{"empty title", NewItem{Title: "", Priority: P2, Section: "api"}, ErrInvalidFrontmatter},
+		{"unknown section", Draft{Title: "x", Priority: P2, Section: "nope"}, ErrUnknownSection},
+		{"bad priority", Draft{Title: "x", Priority: "p9", Section: "api"}, ErrInvalidFrontmatter},
+		{"empty title", Draft{Title: "", Priority: P2, Section: "api"}, ErrInvalidFrontmatter},
 		{
 			"unknown blocker",
-			NewItem{Title: "x", Priority: P2, Section: "api", BlockedBy: []string{"ffffff"}},
+			Draft{Title: "x", Priority: P2, Section: "api", BlockedBy: []string{"ffffff"}},
 			ErrUnknownBlocker,
 		},
 	}
@@ -431,7 +431,7 @@ func TestAddRequiresExistingRoot(t *testing.T) {
 	t.Parallel()
 	if _, err := Add(
 		filepath.Join(t.TempDir(), "nope"),
-		NewItem{Title: "x", Priority: P2, Section: "api"},
+		Draft{Title: "x", Priority: P2, Section: "api"},
 	); !errors.Is(
 		err,
 		ErrRootNotFound,

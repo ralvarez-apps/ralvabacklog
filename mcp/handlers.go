@@ -173,7 +173,7 @@ func (h *handlers) addItem(_ context.Context, raw json.RawMessage) (any, error) 
 	if priority == "" {
 		priority = backlog.P2
 	}
-	it, err := backlog.Add(h.root, backlog.NewItem{
+	it, err := backlog.Add(h.root, backlog.Draft{
 		Title:     a.Title,
 		Priority:  priority,
 		Section:   a.Section,
