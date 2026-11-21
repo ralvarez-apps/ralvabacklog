@@ -14,3 +14,9 @@ branch and its worktree. Nothing here should be run until the owner says to push
 Done when `main` carries the push and no stale branch or worktree remains.
 
 Origin: the gRPC push session, 2026-11-21.
+
+**2026-11-21: what is left, after `m0aj00`.** `feat/grpc-push` no longer exists: it was deleted at
+`9fe44bc` and its two good ideas moved to `feat/rdk-push`, which was fast-forwarded onto `main` (`a0d9341`).
+The client is required at `v0.1.0` with no `replace`, and the parent `go.work` is gone. What remains is the
+owner's push of `main`, then deleting the merged `feat/rdk-push` branch and the `../autobacklog.wt/push`
+worktree. The title above still names the deleted branch.
