@@ -4,7 +4,7 @@
 // so every tool description says not to act on it.
 //
 // The server is built on mcpkit/mcpserver: tools are registered from the JSON
-// Schemas in contracts/mcp, and a library error reaches the agent as safe text.
+// Schemas in contracts/schema/mcp, and a library error reaches the agent as safe text.
 package mcp
 
 import (
@@ -12,7 +12,8 @@ import (
 
 	"go.ralva.dev/lib/mcpserver"
 
-	mcpschema "go.ralva.dev/autobacklog/contracts/mcp"
+	// Aliased because this package is also called mcp.
+	mcpschema "go.ralva.dev/autobacklog/contracts/schema/mcp"
 )
 
 // serverName is the implementation name advertised at initialize.

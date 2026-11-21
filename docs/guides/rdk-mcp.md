@@ -70,7 +70,7 @@ Start with `--read-only` until you trust the agent with writes.
 
 `<ref>` is an id such as `k7f3qz`, or `<project>#<id>` for another project.
 
-The argument schemas and output schemas live in `contracts/mcp/`. Every tool
+The argument schemas and output schemas live in `contracts/schema/mcp/`. Every tool
 advertises its output schema, so a client can check results.
 
 ## What the agent sees
