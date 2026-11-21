@@ -9,7 +9,7 @@ require (
 	go.ralva.dev/lib/errkind v0.7.0
 	go.ralva.dev/lib/mcpserver v0.14.0
 	go.ralva.dev/lib/term v0.70.2
-	go.ralva.dev/ralvadocket/client v0.0.0-20261121172607-20a5940f8077
+	go.ralva.dev/ralvadocket/client v0.1.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1

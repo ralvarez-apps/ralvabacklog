@@ -14,19 +14,18 @@ related: [adr/0008-autobacklog-is-the-file-adapter.md, adr/0010-packages-at-the-
 `portal.Item` because `ralvadocket` published an OpenAPI contract and no client, and nothing there tracked
 generating one. The copy was pinned by a test that compared JSON keys in both directions.
 
-That changed. `ralvadocket`'s `design/grpc` branch now carries `go.ralva.dev/ralvadocket/client`: the
+That changed. `ralvadocket` now publishes `go.ralva.dev/ralvadocket/client`, tagged `v0.1.0`: the
 generated protobuf types, `BacklogIngestService.PushSnapshot`, token authentication in metadata, the
-`ErrorInfo` reasons, and protovalidate rules server-side. The module is **not tagged**, so it resolves as a
-pseudo-version (`v0.0.0-…-20a5940f8077`) fetched directly from the private repository, which `GOPRIVATE`
-already covers.
+`ErrorInfo` reasons, and protovalidate rules server-side. The module is required at that tag, fetched from
+the private repository, which `GOPRIVATE` already covers.
 
 Three ways to consume it:
 
 - **Keep the copy, wait for REST**: two models to keep in step, and `PUT /v1/projects/{slug}/snapshot` — the
   endpoint the copy was written for — still does not exist (`ralvadocket#capbpx`).
 - **Wait for the tag**: nothing can be pushed until another repository makes a release decision.
-- **Use the generated client through a pseudo-version now** (chosen): one model, generated from the source of
-  truth, with the contract suite on the other side already exercising the same shape.
+- **Use the generated client at its tag** (chosen): one model, generated from the source of truth, with the
+  contract suite on the other side already exercising the same shape.
 
 ## Decision
 
@@ -43,8 +42,8 @@ Three ways to consume it:
 ## Consequences
 
 - ADR 0011 is superseded. Its premise — that the client does not exist — no longer holds.
-- The dependency is a pseudo-version until `ralvadocket` tags `client/`. Then `go.mod` takes a plain
-  `require` and the pseudo-version disappears; no `replace` and no `go.work` is committed either way.
+- The dependency is a plain `require` at `v0.1.0`; no `replace` and no `go.work` is committed. A later
+  release is a version bump, not a change to this decision.
 - gRPC is the transport, which settles the question parked in `2r6b12`. The seam is `Client` and `Options`:
   a change of protocol touches `portal/client.go`, not the mapping.
 - A snapshot is the whole estate. An item left out of the request is deleted in the portal, which is what

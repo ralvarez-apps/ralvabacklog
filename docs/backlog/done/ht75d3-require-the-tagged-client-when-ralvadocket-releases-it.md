@@ -15,3 +15,6 @@ go.ralva.dev/ralvadocket/client@vX`), run `task ci`, and note the version in the
 and a published server module are that repo's own work, not this item's.
 
 Done when `go.mod` names a tag instead of a pseudo-version.
+
+**2026-11-21: done, earlier than expected.** `ralvadocket` tagged `client/v0.1.0` and `go.mod` now requires
+`go.ralva.dev/ralvadocket/client v0.1.0`; the pseudo-version is gone and CI resolves the tag.

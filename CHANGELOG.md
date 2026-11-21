@@ -22,7 +22,7 @@
 - Add `rdk push`: it builds the whole estate of one project — identity, every item with its state, path and
   git dates, and the HEAD commit — and sends it with `BacklogIngestService.PushSnapshot`. The wire type is
   `ralvadocket`'s generated client (ADR 0012), so `portal.Item` and its contract test are gone; the client is
-  a pseudo-version until that module is tagged. A second push of the same estate reports no change.
+  required at its tag, `go.ralva.dev/ralvadocket/client v0.1.0`. A second push of the same estate reports no change.
 - Add `gitdates.Head`, the commit a backlog root was read at, which the snapshot carries.
 - Map a portal failure to the CLI's exit codes: a rejected snapshot is 3, a missing project 4, a conflict 5,
   and an unreachable portal or a rejected token 6.
