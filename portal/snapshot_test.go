@@ -26,7 +26,7 @@ func TestSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req, err := Snapshot(t.Context(), root)
+	req, err := Snapshot(t.Context(), root, VisibilityFull)
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestSnapshot(t *testing.T) {
 func TestSnapshotOfAnEmptyProject(t *testing.T) {
 	t.Parallel()
 	root := newBacklog(t)
-	req, err := Snapshot(t.Context(), root)
+	req, err := Snapshot(t.Context(), root, VisibilityFull)
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestSnapshotOfAnEmptyProject(t *testing.T) {
 // A backlog root without project.md has no identity to push.
 func TestSnapshotWithoutProject(t *testing.T) {
 	t.Parallel()
-	if _, err := Snapshot(t.Context(), t.TempDir()); err == nil {
+	if _, err := Snapshot(t.Context(), t.TempDir(), VisibilityFull); err == nil {
 		t.Fatal("Snapshot accepted a root with no project.md")
 	}
 }

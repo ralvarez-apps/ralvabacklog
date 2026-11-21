@@ -157,7 +157,7 @@ func TestNewItem(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := NewItem(tc.in)
+			got, err := NewItem(tc.in, VisibilityFull)
 			if err != nil {
 				t.Fatalf("NewItem: %v", err)
 			}
@@ -185,7 +185,7 @@ func TestNewItemRejectsUnknownEnums(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if _, err := NewItem(in); err == nil {
+			if _, err := NewItem(in, VisibilityFull); err == nil {
 				t.Fatal("NewItem accepted an unknown enum")
 			}
 		})
@@ -242,7 +242,7 @@ func TestRenameMapsTheNewStateAndBothDates(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("got %d items, want 1", len(items))
 	}
-	got, err := NewItem(items[0])
+	got, err := NewItem(items[0], VisibilityFull)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,5 +263,33 @@ func TestRenameMapsTheNewStateAndBothDates(t *testing.T) {
 	}
 	if !slices.Equal(got.GetTopics(), []string{"push"}) {
 		t.Errorf("Topics = %v, want [push]", got.GetTopics())
+	}
+}
+
+// A titles-only project sends no body: the field is empty on the wire, which is
+// the only version of "redacted" that cannot leak.
+func TestTitlesOnlySendsNoBody(t *testing.T) {
+	t.Parallel()
+	in := backlog.Item{
+		ID: "aaaaaa", Project: "private", Title: "Visible title", Priority: backlog.P1,
+		Section: "api", State: backlog.StatePending, Path: "pending/aaaaaa-x.md",
+		Body: "Text that must not leave the repo.\n",
+	}
+	full, err := NewItem(in, VisibilityFull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if full.GetBody() == "" {
+		t.Fatal("a full project lost its body")
+	}
+	hidden, err := NewItem(in, VisibilityTitlesOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hidden.GetBody() != "" {
+		t.Errorf("titles-only body = %q, want empty", hidden.GetBody())
+	}
+	if hidden.GetTitle() != in.Title {
+		t.Errorf("titles-only title = %q, want it kept", hidden.GetTitle())
 	}
 }

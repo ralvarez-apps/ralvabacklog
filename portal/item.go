@@ -22,7 +22,10 @@ import (
 // The enums are checked rather than defaulted: an unknown priority or state
 // would reach the portal as STATE_UNSPECIFIED and be rejected there, which is a
 // worse error than the one this returns.
-func NewItem(it backlog.Item) (*backlogv1.Item, error) {
+//
+// Visibility decides whether the body travels. A titles-only project sends an
+// empty body, not a redacted one: there is nothing to leak if it never leaves.
+func NewItem(it backlog.Item, v Visibility) (*backlogv1.Item, error) {
 	priority, err := priorityOf(it.Priority)
 	if err != nil {
 		return nil, fmt.Errorf("item %s: %w", it.ID, err)
@@ -43,7 +46,7 @@ func NewItem(it backlog.Item) (*backlogv1.Item, error) {
 		Topics:     list(it.Topics),
 		BlockedBy:  list(it.BlockedBy),
 		Related:    list(it.Related),
-		Body:       it.Body,
+		Body:       body(it.Body, v.orDefault()),
 		Blocked:    it.Blocked,
 		CreatedAt:  moment(it.CreatedAt),
 		DoneAt:     moment(it.DoneAt),
@@ -80,6 +83,14 @@ func stateOf(s backlog.State) (backlogv1.State, error) {
 	default:
 		return backlogv1.State_STATE_UNSPECIFIED, fmt.Errorf("unknown state %q", s)
 	}
+}
+
+// body returns the body only when the project may send it.
+func body(text string, v Visibility) string {
+	if v == VisibilityTitlesOnly {
+		return ""
+	}
+	return text
 }
 
 // list copies a list for the wire. A copy keeps the item independent of the

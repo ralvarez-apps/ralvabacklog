@@ -17,7 +17,7 @@ import (
 // request carries, so an item left out here disappears there. An item whose
 // folder the wire does not name fails the build of the snapshot instead of
 // reaching the portal as unspecified.
-func Snapshot(ctx context.Context, root string) (*backlogv1.PushSnapshotRequest, error) {
+func Snapshot(ctx context.Context, root string, v Visibility) (*backlogv1.PushSnapshotRequest, error) {
 	projects, err := backlog.ListProjects(root)
 	if err != nil {
 		return nil, err
@@ -32,7 +32,7 @@ func Snapshot(ctx context.Context, root string) (*backlogv1.PushSnapshotRequest,
 	}
 	wire := make([]*backlogv1.Item, 0, len(items))
 	for i := range items {
-		one, err := NewItem(items[i])
+		one, err := NewItem(items[i], v)
 		if err != nil {
 			return nil, err
 		}
