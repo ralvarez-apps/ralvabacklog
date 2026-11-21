@@ -34,6 +34,7 @@ The backlog root defaults to `docs/backlog`. Set it with `--root <dir>` or the
 | `rdk list [filters]` | List items by state, priority, section, topic or blocked |
 | `rdk check` | Validate the whole backlog |
 | `rdk migrate <list.md>` | Convert a list-style backlog (`Doing`/`Next`/`Done`) into item files |
+| `rdk push` | Send this repo's backlog snapshot to a portal (see below) |
 | `rdk --version` | Print the module version and the short VCS revision |
 
 `<ref>` is an id such as `k7f3qz`, or `<project>#<id>` for another project.
@@ -57,6 +58,25 @@ rdk set k7f3qz --priority p0 --topic export,cli
 rdk start k7f3qz --commit
 rdk check
 ```
+
+## Pushing to a portal
+
+`rdk push` sends the whole estate of the project under the root to a `ralvadocket` portal: its identity,
+every item with its state, path and git dates, and the HEAD commit they were read at. The portal replaces
+what it holds for that project with the request, so an item deleted here disappears there.
+
+```sh
+export RDK_PORTAL_TOKEN=...            # service token, never from a file in the repo
+rdk push --portal portal.example:9090  # or set RDK_PORTAL
+```
+
+- The call is idempotent: pushing the same estate twice reports `CHANGED no` the second time.
+- `--token-env` names the variable that holds the token (default `RDK_PORTAL_TOKEN`); pass
+  `--token-env ''` to send none, which only a portal started without one accepts.
+- `--timeout` bounds the dial and the call together (default `30s`).
+- The wire type is the portal's generated client (`go.ralva.dev/ralvadocket/client`), so a field the file
+  model gains has to be mapped in `portal.NewItem`; the enums are checked there and an unknown one fails
+  before anything is sent.
 
 ## Migrating a list-style backlog
 
@@ -107,7 +127,7 @@ Scripts can branch on these. The message goes to stderr.
 | 3 | The backlog data is invalid (`rdk check` reports it) |
 | 4 | Root or item not found |
 | 5 | Conflict: invalid transition, duplicate id, or a non-empty migration target |
-| 6 | Lock held, or the commit could not be made |
+| 6 | Lock held, the commit could not be made, or the portal refused or did not answer |
 
 ## Pre-commit
 

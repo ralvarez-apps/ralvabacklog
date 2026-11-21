@@ -19,5 +19,12 @@
 - Cache the git dates of a listing by HEAD: the MCP server keeps them in `gitdates.Cache` (through `backlog.Reader`) and drops them when HEAD moves, so `list_items` and `get_item` walk the history once per commit instead of once per call.
 - Add ADR 0011 and accept ADR 0008: `rdk push` sends `portal.Item`, a copy of the portal's `Item` contract owned here, so the push does not wait for `ralvadocket`'s generated client. `portal/contract_test.go` pins the wire keys to the contract in both directions.
 - Bump `go.ralva.dev/lib/mcpserver` to v0.14.0: the client config package moved from `config` to `clientconfig` and `rdk mcp install` follows it.
+- Add `rdk push`: it builds the whole estate of one project — identity, every item with its state, path and
+  git dates, and the HEAD commit — and sends it with `BacklogIngestService.PushSnapshot`. The wire type is
+  `ralvadocket`'s generated client (ADR 0012), so `portal.Item` and its contract test are gone; the client is
+  a pseudo-version until that module is tagged. A second push of the same estate reports no change.
+- Add `gitdates.Head`, the commit a backlog root was read at, which the snapshot carries.
+- Map a portal failure to the CLI's exit codes: a rejected snapshot is 3, a missing project 4, a conflict 5,
+  and an unreachable portal or a rejected token 6.
 - Say in `AGENTS.md` that mockups and the web belong to `ralvadocket`: this repo owns the file adapter, not a screen.
 - Correct the README: `rdk push` waits on the portal's snapshot endpoint (`ralvadocket#capbpx`), not on the generated client, which only replaces `portal.Item` later (ADR 0011).

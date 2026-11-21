@@ -1,9 +1,10 @@
 ---
 adr: 11
-status: accepted
+status: superseded
+superseded_by: 12
 date: 2026-11-21
 project: autobacklog
-related: [adr/0008-autobacklog-is-the-file-adapter.md, adr/0010-packages-at-the-module-root.md]
+related: [adr/0008-autobacklog-is-the-file-adapter.md, adr/0010-packages-at-the-module-root.md, adr/0012-the-push-sends-the-generated-clients-item.md]
 ---
 
 # The push sends a snapshot DTO owned here

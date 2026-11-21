@@ -13,6 +13,8 @@ import (
 	"github.com/spf13/cobra"
 	"go.ralva.dev/lib/errkind"
 	"go.ralva.dev/lib/term/cli"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"go.ralva.dev/autobacklog/backlog"
 )
@@ -51,6 +53,13 @@ type commitError struct{ err error }
 func (e commitError) Error() string { return "commit: " + e.err.Error() }
 func (e commitError) Unwrap() error { return e.err }
 
+// portalError marks a failure talking to the portal: the snapshot was built, but
+// the transport or the server refused it.
+type portalError struct{ err error }
+
+func (e portalError) Error() string { return "portal: " + e.err.Error() }
+func (e portalError) Unwrap() error { return e.err }
+
 // run executes the CLI and returns the process exit code.
 func run(args []string, stdout, stderr io.Writer) int {
 	root := newRootCmd()
@@ -78,6 +87,10 @@ func exitCode(err error) int {
 	if _, ok := errors.AsType[commitError](err); ok {
 		return exitUnavailable
 	}
+	//nolint:errcheck // AsType returns the match and the boolean; the boolean is the check.
+	if _, ok := errors.AsType[portalError](err); ok {
+		return portalExitCode(err)
+	}
 	kind, ok := errkind.KindOf(backlog.Classify(err))
 	if !ok {
 		return exitInternal
@@ -90,6 +103,24 @@ func exitCode(err error) int {
 	case errkind.KindConflict, errkind.KindPrecondition:
 		return exitConflict
 	case errkind.KindUnavailable:
+		return exitUnavailable
+	default:
+		return exitInternal
+	}
+}
+
+// portalExitCode maps a gRPC status to the CLI's exit codes. A rejected snapshot
+// is a data error, a missing project is a not-found, and anything the same
+// request could survive (a lock, a closed portal) is unavailable.
+func portalExitCode(err error) int {
+	switch status.Code(err) {
+	case codes.InvalidArgument, codes.FailedPrecondition:
+		return exitInvalid
+	case codes.NotFound:
+		return exitNotFound
+	case codes.AlreadyExists, codes.Aborted:
+		return exitConflict
+	case codes.Unavailable, codes.DeadlineExceeded, codes.Unauthenticated, codes.PermissionDenied:
 		return exitUnavailable
 	default:
 		return exitInternal
@@ -180,6 +211,7 @@ func newRootCmd() *cobra.Command {
 		a.checkCmd(),
 		a.migrateCmd(),
 		a.mcpCmd(),
+		a.pushCmd(),
 	)
 	return root
 }
