@@ -29,3 +29,7 @@ only mapping, and record the switch in a new ADR that supersedes the "copy of th
 
 Done when either the push ships with that seam in place and this item closes as its record, or gRPC is chosen
 and the ADR names the transport, its auth and its versioning.
+
+**2026-11-21: decided — gRPC, with the seam kept.** ADR 0012 makes the generated gRPC client the transport.
+The model and `NewItem` stay free of it: `portal.Client` and `portal.Options` are the only place a dial,
+TLS or an interceptor appears.

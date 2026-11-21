@@ -26,3 +26,7 @@ or `NewItem`, so an RPC transport to the portal can be added without touching th
 Done when a push against a dev portal shows the estate and a second push reports no change.
 
 Origin: `docs/designs/2026-11-04-ralvadocket-unification.md` in `ralvarez-apps/autoreports` (the unification design), plus the master plan `docs/plans/2026-11-04-ralvadocket-split-plan.md` there.
+**2026-11-21: done, over gRPC.** `rdk push` sends the whole estate with `BacklogIngestService.PushSnapshot`
+and the generated client (ADR 0012) as `ralvadocket/client@v0.0.0-20261121172607-20a5940f8077`, no `replace`
+and no `go.work`. Verified against `cmd/portal` from ralvadocket's `design/grpc` on a scratch index: the
+first push of this repo reported `CHANGED yes` with 27 items, the second `CHANGED no`; a bad token exits 6.

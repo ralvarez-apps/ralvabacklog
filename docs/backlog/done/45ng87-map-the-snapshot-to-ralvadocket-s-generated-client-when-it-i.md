@@ -18,3 +18,7 @@ to consume the client before it is tagged, write it outside every repo — never
 
 Done when `rdk push` sends the generated type, the contract test still passes, and ADR 0011 is superseded by
 an ADR recording the switch.
+
+**2026-11-21: done with the push itself.** ADR 0012 deleted `portal.Item` and `portal/contract_test.go`; the
+push maps `backlog.Item` to the generated `backlogv1.Item` in `NewItem`, and the mode is gRPC rather than
+REST. The remaining tag work is ralvadocket's: until then the dependency is a pseudo-version.
