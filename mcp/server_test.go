@@ -115,10 +115,12 @@ func TestReadTools(t *testing.T) {
 	t.Parallel()
 	cs := connect(t, Options{Root: newRoot(t)})
 
-	var items []map[string]any
-	decodeStructured(t, call(t, cs, "list_items", map[string]any{}), &items)
-	if len(items) != 1 || items[0]["id"] != "aaaaaa" || items[0]["state"] != "pending" {
-		t.Fatalf("list_items = %v", items)
+	var listed struct {
+		Items []map[string]any `json:"items"`
+	}
+	decodeStructured(t, call(t, cs, "list_items", map[string]any{}), &listed)
+	if len(listed.Items) != 1 || listed.Items[0]["id"] != "aaaaaa" || listed.Items[0]["state"] != "pending" {
+		t.Fatalf("list_items = %v", listed)
 	}
 
 	var item map[string]any
@@ -127,9 +129,11 @@ func TestReadTools(t *testing.T) {
 		t.Fatalf("get_item = %v", item)
 	}
 
-	var projects []map[string]any
+	var projects struct {
+		Projects []map[string]any `json:"projects"`
+	}
 	decodeStructured(t, call(t, cs, "list_projects", map[string]any{}), &projects)
-	if len(projects) != 1 || projects[0]["slug"] != "ralvadeck" {
+	if len(projects.Projects) != 1 || projects.Projects[0]["slug"] != "ralvadeck" {
 		t.Fatalf("list_projects = %v", projects)
 	}
 
@@ -137,6 +141,29 @@ func TestReadTools(t *testing.T) {
 	decodeStructured(t, call(t, cs, "check", map[string]any{}), &check)
 	if check["ok"] != true {
 		t.Fatalf("check = %v", check)
+	}
+}
+
+// TestStructuredContentIsAnObject guards the MCP rule the list tools broke: a
+// result carries structuredContent as an object, never a bare array.
+func TestStructuredContentIsAnObject(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, Options{Root: newRoot(t)})
+
+	args := map[string]map[string]any{
+		"check":         {},
+		"get_item":      {"ref": "aaaaaa"},
+		"list_items":    {},
+		"list_projects": {},
+	}
+	for _, name := range readToolNames {
+		raw, err := json.Marshal(call(t, cs, name, args[name]).StructuredContent)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(raw) == 0 || raw[0] != '{' {
+			t.Fatalf("%s: structuredContent is not an object: %s", name, raw)
+		}
 	}
 }
 

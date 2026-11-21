@@ -11,3 +11,4 @@
 - Register the `rdk` MCP server in `.mcp.json` with `rdk mcp install --read-only`, move `opencode.json` to the `mcp.servers` layout OpenCode 2 writes, and document the install, `PATH` and shim caveats in the MCP guide.
 - Move the MCP tool schemas to `contracts/schema/mcp` and name the package `mcp`, so directory and package agree; `mcp/server.go` aliases the import as `mcpschema` because it is itself package `mcp`.
 - Rename the `backlog.NewItem` input type to `backlog.Draft`: `New*` stays for constructors.
+- Fix the `list_projects` and `list_items` MCP tools: they return an object (`{"projects": [...]}`, `{"items": [...]}`) because `structuredContent` must be a record, and a spec-compliant client rejected the bare arrays. The output schemas follow, `check` returns a typed record instead of a map, and a test asserts every read tool's result is an object.
