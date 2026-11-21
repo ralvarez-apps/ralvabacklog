@@ -15,3 +15,9 @@ topics:
 Checked 2026-11-21: `ralvadocket` has the OpenAPI but no `client/` in its checkout or in the `split-backlog` and `generic-ingest` worktrees, no pending item about generating one, and no file for the id the plan cites. The first option therefore does not exist and nothing tracks it, while the second adds a model ADR 0008 did not plan for.
 
 Done when the choice is written down and `gn26hj` is unblocked: either `ralvadocket` generates and tags the client (and gets an item for it), or an ADR here names the DTO and where it lives.
+
+**2026-11-21: decided — the DTO owned here.** `ralvadocket` has no `client/` and no item for `1d8j3y`,
+so waiting has no owner. `portal.Item` is the wire model and `portal.NewItem` the only mapping, pinned to
+the contract's property list in both directions by `portal/contract_test.go`.
+[ADR 0011](../../adr/0011-the-push-sends-a-snapshot-dto-owned-here.md) records it, and ADR 0008 is accepted
+with that consequence. When the client is tagged, a new ADR replaces 0011 and `NewItem` maps to it.
