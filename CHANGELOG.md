@@ -20,3 +20,4 @@
 - Add ADR 0011 and accept ADR 0008: `rdk push` sends `portal.Item`, a copy of the portal's `Item` contract owned here, so the push does not wait for `ralvadocket`'s generated client. `portal/contract_test.go` pins the wire keys to the contract in both directions.
 - Bump `go.ralva.dev/lib/mcpserver` to v0.14.0: the client config package moved from `config` to `clientconfig` and `rdk mcp install` follows it.
 - Say in `AGENTS.md` that mockups and the web belong to `ralvadocket`: this repo owns the file adapter, not a screen.
+- Correct the README: `rdk push` waits on the portal's snapshot endpoint (`ralvadocket#capbpx`), not on the generated client, which only replaces `portal.Item` later (ADR 0011).
