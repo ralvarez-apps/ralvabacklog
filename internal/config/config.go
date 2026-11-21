@@ -24,6 +24,30 @@ import (
 	"go.ralva.dev/autobacklog/portal"
 )
 
+// Repo is one local repository in the registry. The portal never learns the path.
+type Repo struct {
+	// Path is the repository root, with ~ expanded. A relative path means
+	// relative to the working directory.
+	Path string `mapstructure:"path"`
+	// Root is the backlog root inside Path; empty means docs/backlog.
+	Root string `mapstructure:"root"`
+	// Visibility is full or titles-only; empty means full.
+	Visibility portal.Visibility `mapstructure:"visibility"`
+}
+
+// Config is the whole file. The zero value is not a valid configuration: Load
+// fills it and validates it once.
+type Config struct {
+	// Portal is the gRPC address of the portal.
+	Portal string `mapstructure:"portal"`
+	// TokenEnv names the environment variable that holds the service token.
+	TokenEnv string `mapstructure:"token-env"`
+	// Timeout bounds one push, dial included.
+	Timeout time.Duration `mapstructure:"timeout"`
+	// Repos is the registry, in file order.
+	Repos []Repo `mapstructure:"repos"`
+}
+
 const (
 	// service is the config file name and the suffix of CONFIG_FILE_<service>.
 	service = "rdk"
@@ -36,15 +60,63 @@ const (
 	DefaultRoot = "docs/backlog"
 )
 
-// Repo is one local repository in the registry. The portal never learns the path.
-type Repo struct {
-	// Path is the repository root, with ~ expanded. A relative path means
-	// relative to the working directory.
-	Path string `mapstructure:"path"`
-	// Root is the backlog root inside Path; empty means docs/backlog.
-	Root string `mapstructure:"root"`
-	// Visibility is full or titles-only; empty means full.
-	Visibility portal.Visibility `mapstructure:"visibility"`
+var (
+	// ErrNoTarget is returned when the file names neither a portal nor a repo,
+	// so there is nothing a push could do.
+	ErrNoTarget = errors.New("the file names neither a portal nor a repo")
+	// ErrUnknownVisibility is wrapped when a repo names a visibility the wire
+	// does not know.
+	ErrUnknownVisibility = errors.New("unknown visibility")
+)
+
+// Load reads the configuration, with flags bound by name, and returns it
+// normalized: paths expanded and every visibility defaulted.
+func Load(flags *pflag.FlagSet) (*Config, error) {
+	cfg, err := viperconfig.Load(viperconfig.Options[Config]{
+		Service: service,
+		Dirs:    dirs(),
+		Defaults: map[string]any{
+			"portal":    "",
+			"token-env": DefaultTokenEnv,
+			"timeout":   DefaultTimeout.String(),
+			"repos":     []Repo{},
+		},
+		Env: map[string]string{
+			"portal":  "RDK_PORTAL",
+			"timeout": "RDK_TIMEOUT",
+		},
+		Flags:    flags,
+		Validate: (*Config).Validate,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
+	cfg.normalize()
+	return cfg, nil
+}
+
+// Validate checks what the decoder cannot: a usable target, a known visibility
+// and a timeout that is not negative. Every problem is reported at once, so a
+// file with two typos does not take two runs to fix.
+func (c *Config) Validate() error {
+	var errs []error
+	if c.Timeout < 0 {
+		errs = append(errs, fmt.Errorf("timeout %s must not be negative", c.Timeout))
+	}
+	if c.Portal == "" && len(c.Repos) == 0 {
+		errs = append(errs, ErrNoTarget)
+	}
+	for i := range c.Repos {
+		r := c.Repos[i]
+		if strings.TrimSpace(r.Path) == "" {
+			errs = append(errs, fmt.Errorf("repos[%d]: path is required", i))
+		}
+		if r.Visibility != "" && !r.Visibility.Valid() {
+			errs = append(errs, fmt.Errorf("repos[%d]: %w %q, want %q or %q",
+				i, ErrUnknownVisibility, r.Visibility, portal.VisibilityFull, portal.VisibilityTitlesOnly))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // RootDir is the backlog root with the default applied.
@@ -55,40 +127,16 @@ func (r Repo) RootDir() string {
 	return filepath.Join(r.Path, r.Root)
 }
 
-// Config is the whole file.
-type Config struct {
-	// Portal is the gRPC address of the portal.
-	Portal string `mapstructure:"portal"`
-	// TokenEnv names the environment variable that holds the service token.
-	TokenEnv string `mapstructure:"token-env"`
-	// Timeout bounds one push, dial included.
-	Timeout time.Duration `mapstructure:"timeout"`
-	// Repos is the registry, in file order.
-	Repos []Repo `mapstructure:"repos"`
-}
-
-// Load reads the configuration, with flags bound by name.
-func Load(flags *pflag.FlagSet) (*Config, error) {
-	cfg, err := viperconfig.Load(viperconfig.Options[Config]{
-		Service: service,
-		Dirs:    dirs(),
-		Defaults: map[string]any{
-			"portal":    "",
-			"token-env": DefaultTokenEnv,
-			"timeout":   DefaultTimeout.String(),
-			"repos":     []map[string]any{},
-		},
-		Env: map[string]string{
-			"portal":  "RDK_PORTAL",
-			"timeout": "RDK_TIMEOUT",
-		},
-		Flags:    flags,
-		Validate: validate,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("config: %w", err)
+// normalize applies the values an absent field means, so callers never see an
+// empty visibility or an unexpanded ~.
+func (c *Config) normalize() {
+	for i := range c.Repos {
+		r := &c.Repos[i]
+		r.Path = expandHome(strings.TrimSpace(r.Path))
+		if r.Visibility == "" {
+			r.Visibility = portal.VisibilityFull
+		}
 	}
-	return cfg, nil
 }
 
 // dirs is where rdk.toml is looked for. It follows the XDG convention, which the
@@ -104,32 +152,6 @@ func dirs() []string {
 		return nil
 	}
 	return []string{filepath.Join(base, service)}
-}
-
-// validate checks what the decoder cannot: a known visibility, a repo path that
-// exists, and a timeout that is not negative.
-func validate(c *Config) error {
-	if c.Timeout < 0 {
-		return fmt.Errorf("timeout %s must not be negative", c.Timeout)
-	}
-	if len(c.Repos) == 0 && c.Portal == "" {
-		return errors.New("the file names neither a portal nor a repo")
-	}
-	for i := range c.Repos {
-		r := &c.Repos[i]
-		if strings.TrimSpace(r.Path) == "" {
-			return fmt.Errorf("repos[%d]: path is required", i)
-		}
-		r.Path = expandHome(r.Path)
-		if r.Visibility == "" {
-			r.Visibility = portal.VisibilityFull
-		}
-		if !r.Visibility.Valid() {
-			return fmt.Errorf("repos[%d]: visibility %q must be %q or %q",
-				i, r.Visibility, portal.VisibilityFull, portal.VisibilityTitlesOnly)
-		}
-	}
-	return nil
 }
 
 // expandHome turns a leading ~ into the home directory, the only expansion rdk

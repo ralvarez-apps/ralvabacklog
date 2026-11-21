@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -29,15 +31,25 @@ func (f *fakePusher) Push(
 
 func (f *fakePusher) Close() error { return nil }
 
-// useFakePusher replaces the transport for one test and isolates the config.
-func useFakePusher(t *testing.T, fake *fakePusher) {
+// fakeDial is the transport a test injects.
+func fakeDial(f *fakePusher) dialer {
+	return func(_, _ string) (pusher, error) { return f, nil }
+}
+
+// isolateConfig keeps the test off the user's rdk.toml.
+func isolateConfig(t *testing.T) {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("CONFIG_FILE_rdk", "")
 	t.Setenv("RDK_PORTAL", "")
-	original := dialPortal
-	dialPortal = func(_, _ string) (pusher, error) { return fake, nil }
-	t.Cleanup(func() { dialPortal = original })
+}
+
+// rdkWith runs the CLI with a test transport.
+func rdkWith(t *testing.T, dial dialer, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	code = runWith(dial, args, &out, &errOut)
+	return code, out.String(), errOut.String()
 }
 
 // TestPushSendsTheSnapshot runs the command against a fake transport: the
@@ -49,9 +61,9 @@ func TestPushSendsTheSnapshot(t *testing.T) {
 		t.Fatalf("add exit = %d, %s", code, errOut)
 	}
 	fake := &fakePusher{changed: true}
-	useFakePusher(t, fake)
+	isolateConfig(t)
 
-	code, out, errOut := rdk(t, "push", "--portal", "portal.test:443", "--root", root)
+	code, out, errOut := rdkWith(t, fakeDial(fake), "push", "--portal", "portal.test:443", "--root", root)
 	if code != exitOK {
 		t.Fatalf("push exit = %d, stderr = %s", code, errOut)
 	}
@@ -76,19 +88,19 @@ func TestPushReadsTheRegistry(t *testing.T) {
 		t.Fatalf("add exit = %d, %s", code, errOut)
 	}
 	fake := &fakePusher{changed: true}
-	useFakePusher(t, fake)
-	// useFakePusher set XDG_CONFIG_HOME; write the file where the loader looks.
+	isolateConfig(t)
+	// isolateConfig set XDG_CONFIG_HOME; write the file where the loader looks.
 	dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "rdk")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	file := "portal = \"portal.test:443\"\n\n" +
-		"[[repos]]\npath = " + quote(filepath.Dir(filepath.Dir(private))) + "\nvisibility = \"titles-only\"\n"
+		"[[repos]]\npath = " + strconv.Quote(filepath.Dir(filepath.Dir(private))) + "\nvisibility = \"titles-only\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "rdk.toml"), []byte(file), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	code, out, errOut := rdk(t, "push")
+	code, out, errOut := rdkWith(t, fakeDial(fake), "push")
 	if code != exitOK {
 		t.Fatalf("push exit = %d, stderr = %s", code, errOut)
 	}
@@ -110,14 +122,9 @@ func TestPushReadsTheRegistry(t *testing.T) {
 // TestPushNeedsAPortal: without an address there is nowhere to send, and that is
 // a usage error rather than a data one.
 func TestPushNeedsAPortal(t *testing.T) {
-	useFakePusher(t, &fakePusher{})
+	isolateConfig(t)
 	root := newRoot(t)
-	if code, _, _ := rdk(t, "push", "--root", root); code != exitUsage {
+	if code, _, _ := rdkWith(t, fakeDial(&fakePusher{}), "push", "--root", root); code != exitUsage {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
-}
-
-// quote TOML-quotes a path for the generated config file.
-func quote(s string) string {
-	return `"` + strings.ReplaceAll(s, `\`, `\\`) + `"`
 }

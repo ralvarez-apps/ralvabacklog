@@ -6,6 +6,7 @@ package portal
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -46,7 +47,7 @@ func NewItem(it backlog.Item, v Visibility) (*backlogv1.Item, error) {
 		Topics:     list(it.Topics),
 		BlockedBy:  list(it.BlockedBy),
 		Related:    list(it.Related),
-		Body:       body(it.Body, v.orDefault()),
+		Body:       body(it.Body, v),
 		Blocked:    it.Blocked,
 		CreatedAt:  moment(it.CreatedAt),
 		DoneAt:     moment(it.DoneAt),
@@ -99,7 +100,7 @@ func list(in []string) []string {
 	if len(in) == 0 {
 		return nil
 	}
-	return append([]string(nil), in...)
+	return slices.Clone(in)
 }
 
 // moment turns a zero time into the unset timestamp the contract allows for an

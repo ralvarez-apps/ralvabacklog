@@ -27,17 +27,9 @@ type pushRow struct {
 	Changed bool   `json:"changed"`
 }
 
-var pushTable = output.Table[pushRow]{
-	Headers: []string{"REPO", "PROJECT", "ITEMS", "CHANGED"},
-	ID:      func(r pushRow) string { return r.Repo },
-	Row: func(r pushRow) []any {
-		return []any{r.Repo, r.Project, r.Items, yesNo(r.Changed)}
-	},
-}
-
-// target is one backlog to send: a repo from the registry, or the --root one.
+// target is one backlog to send: a registry entry, or the --root backlog.
 type target struct {
-	repo       string
+	repoPath   string
 	root       string
 	visibility portal.Visibility
 }
@@ -49,8 +41,32 @@ type pusher interface {
 	Close() error
 }
 
-// dialPortal is a variable so a test can replace the transport.
-var dialPortal = func(target, token string) (pusher, error) { return portal.Dial(target, portal.Options{Token: token}) }
+var pushTable = output.Table[pushRow]{
+	Headers: []string{"REPO", "PROJECT", "ITEMS", "CHANGED"},
+	ID:      func(r pushRow) string { return r.Repo },
+	Row: func(r pushRow) []any {
+		return []any{r.Repo, r.Project, r.Items, yesNo(r.Changed)}
+	},
+}
+
+// dialer opens the transport to a portal. It is an interface-returning function
+// on purpose: the command needs Push and Close, and a test supplies both.
+type dialer func(target, token string) (pusher, error)
+
+// dialPortal is the production transport.
+func dialPortal(target, token string) (*portal.Client, error) {
+	client, err := portal.Dial(target, portal.Options{Token: token})
+	if err != nil {
+		return nil, fmt.Errorf("dial portal: %w", err)
+	}
+	return client, nil
+}
+
+// asDialer adapts the concrete client to the command's seam, so the production
+// path returns a concrete type and only the seam speaks an interface.
+func asDialer(dial func(string, string) (*portal.Client, error)) dialer {
+	return func(target, token string) (pusher, error) { return dial(target, token) }
+}
 
 func (a *app) pushCmd() *cobra.Command {
 	var (
@@ -86,7 +102,7 @@ func (a *app) pushCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			client, err := dialPortal(cfg.Portal, token)
+			client, err := a.dial(cfg.Portal, token)
 			if err != nil {
 				return portalError{err: err}
 			}
@@ -105,7 +121,7 @@ func (a *app) pushCmd() *cobra.Command {
 					return portalError{err: err}
 				}
 				rows = append(rows, pushRow{
-					Repo:    t.repo,
+					Repo:    t.repoPath,
 					Project: resp.GetProject().GetSlug(),
 					Items:   len(req.GetItems()),
 					Changed: resp.GetChanged(),
@@ -137,29 +153,28 @@ func pushFlags(portalAddr, tokenVar *string, timeout *time.Duration) *pflag.Flag
 }
 
 // targetsOf resolves what to push: the --root backlog when it was given, the
-// registry otherwise.
+// registry otherwise. The root flag is read from the command because it is
+// persistent, owned by the root command and not by this one.
 func targetsOf(cmd *cobra.Command, cfg *config.Config) ([]target, error) {
 	if cmd.Flags().Changed("root") {
-		root := cfgRoot(cmd)
-		return []target{{repo: root, root: root, visibility: portal.VisibilityFull}}, nil
+		root, err := cmd.Flags().GetString("root")
+		if err != nil {
+			return nil, usageError{err: err}
+		}
+		return []target{{
+			repoPath:   root,
+			root:       root,
+			visibility: portal.VisibilityFull,
+		}}, nil
 	}
 	if len(cfg.Repos) == 0 {
 		return nil, usageError{err: errors.New("no repos: add a [[repos]] entry to rdk.toml or pass --root")}
 	}
 	out := make([]target, 0, len(cfg.Repos))
 	for _, r := range cfg.Repos {
-		out = append(out, target{repo: r.Path, root: r.RootDir(), visibility: r.Visibility})
+		out = append(out, target{repoPath: r.Path, root: r.RootDir(), visibility: r.Visibility})
 	}
 	return out, nil
-}
-
-// cfgRoot is the --root value the command was given.
-func cfgRoot(cmd *cobra.Command) string {
-	flag := cmd.Flags().Lookup("root")
-	if flag == nil {
-		return defaultRoot
-	}
-	return flag.Value.String()
 }
 
 // tokenOf reads the service token from the variable the config names, honoring

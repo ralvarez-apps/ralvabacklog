@@ -62,7 +62,13 @@ func (e portalError) Unwrap() error { return e.err }
 
 // run executes the CLI and returns the process exit code.
 func run(args []string, stdout, stderr io.Writer) int {
-	root := newRootCmd()
+	return runWith(asDialer(dialPortal), args, stdout, stderr)
+}
+
+// runWith executes the CLI with the given transport, which is how a test answers
+// without a server.
+func runWith(dial dialer, args []string, stdout, stderr io.Writer) int {
+	root := newRootCmdWith(dial)
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
@@ -172,14 +178,18 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-// app holds the flags shared by every command.
+// app holds the flags shared by every command and the dependencies a test
+// replaces, so no package-level mutable state is needed.
 type app struct {
 	root    string
 	printer *cli.Printer
+	dial    dialer
 }
 
-func newRootCmd() *cobra.Command {
-	a := &app{printer: cli.NewPrinter(cli.OutputConfig{Persistent: true})}
+// newRootCmdWith builds the command tree with the given transport, which is how
+// a test answers a push without a server.
+func newRootCmdWith(dial dialer) *cobra.Command {
+	a := &app{printer: cli.NewPrinter(cli.OutputConfig{Persistent: true}), dial: dial}
 	envRoot := os.Getenv("RDK_ROOT")
 	if envRoot == "" {
 		envRoot = defaultRoot

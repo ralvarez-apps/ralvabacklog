@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -133,7 +134,7 @@ func TestLoadRejectsUnknownKey(t *testing.T) {
 func TestLoadRejectsBadVisibility(t *testing.T) {
 
 	withFile(t, "portal = \"p:1\"\n\n[[repos]]\npath = \"x\"\nvisibility = \"private\"\n")
-	if _, err := Load(pflag.NewFlagSet("test", pflag.ContinueOnError)); err == nil {
-		t.Fatal("Load accepted an unknown visibility")
+	if _, err := Load(pflag.NewFlagSet("test", pflag.ContinueOnError)); !errors.Is(err, ErrUnknownVisibility) {
+		t.Fatalf("Load = %v, want ErrUnknownVisibility", err)
 	}
 }

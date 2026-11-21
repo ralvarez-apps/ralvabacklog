@@ -13,16 +13,10 @@ const (
 	VisibilityTitlesOnly Visibility = "titles-only"
 )
 
+// String returns the value as the config file and the CLI spell it.
+func (v Visibility) String() string { return string(v) }
+
 // Valid reports whether the value is one of the two the wire knows.
 func (v Visibility) Valid() bool {
 	return v == VisibilityFull || v == VisibilityTitlesOnly
-}
-
-// orDefault turns the zero value into full, which is what an unset
-// visibility in a config file means.
-func (v Visibility) orDefault() Visibility {
-	if v == "" {
-		return VisibilityFull
-	}
-	return v
 }
