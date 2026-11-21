@@ -1,6 +1,7 @@
 ---
 adr: 2
-status: accepted
+status: superseded
+superseded_by: 9
 date: 2026-11-01
 project: ralvadocket
 ---

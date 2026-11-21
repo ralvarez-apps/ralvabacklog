@@ -25,7 +25,7 @@ backlogs in git and pushes a snapshot of each project to the portal.
 
 ## Decision
 
-A separate repo, `ralvarez-apps/autobacklog`, with the module `github.com/ralvarez-apps/autobacklog`. The binary stays `rdk`.
+A separate repo, `ralvarez-apps/autobacklog`, with the module `go.ralva.dev/autobacklog` (see [ADR 0009](0009-module-path-and-package-layout.md)). The binary stays `rdk`.
 It owns the file format, the single write path, the CLI, the local MCP server and `rdk push`. The history of those paths was
 moved from `ralvadocket` with `git filter-repo` on a fresh clone, so `git log` and `git blame` still reach the first commit.
 ADRs 0001, 0003 and 0007 were copied as they were and keep their numbers.
