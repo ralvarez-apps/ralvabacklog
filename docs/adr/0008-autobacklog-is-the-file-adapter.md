@@ -1,9 +1,9 @@
 ---
 adr: 8
-status: proposed
+status: accepted
 date: 2026-11-04
 project: autobacklog
-related: [adr/0001-backlog-one-file-per-item.md, adr/0003-random-id-and-item-schema.md, adr/0007-the-mcp-server-is-a-subcommand.md]
+related: [adr/0001-backlog-one-file-per-item.md, adr/0003-random-id-and-item-schema.md, adr/0007-the-mcp-server-is-a-subcommand.md, adr/0011-the-push-sends-a-snapshot-dto-owned-here.md]
 ---
 
 # autobacklog is the file adapter, in its own repo
@@ -25,7 +25,7 @@ backlogs in git and pushes a snapshot of each project to the portal.
 
 ## Decision
 
-A separate repo, `ralvarez-apps/autobacklog`, with the module `github.com/ralvarez-apps/autobacklog`. The binary stays `rdk`.
+A separate repo, `ralvarez-apps/autobacklog`, with the module `go.ralva.dev/autobacklog`. The binary stays `rdk`.
 It owns the file format, the single write path, the CLI, the local MCP server and `rdk push`. The history of those paths was
 moved from `ralvadocket` with `git filter-repo` on a fresh clone, so `git log` and `git blame` still reach the first commit.
 ADRs 0001, 0003 and 0007 were copied as they were and keep their numbers.
@@ -33,6 +33,8 @@ ADRs 0001, 0003 and 0007 were copied as they were and keep their numbers.
 ## Consequences
 
 - The portal can drop its file, git and lock dependencies; that is `ralvadocket`'s own change and its own gate.
-- `rdk push` needs the portal's generated client, which does not exist until `ralvadocket` tags its contract. Until then a `go.work` outside every repo wires them.
+- `rdk push` needs the portal's wire model. The generated client this ADR assumed does not exist yet;
+  until it does, `portal.Item` is a copy of the contract owned here
+  ([ADR 0011](0011-the-push-sends-a-snapshot-dto-owned-here.md)).
 - Two repos hold related ADRs. References across repos are written as `<repo>#adr/<name>`.
 - To revisit: whether the repo should be public, and whether `rdk` should be its own name (item `jw4z5s`).

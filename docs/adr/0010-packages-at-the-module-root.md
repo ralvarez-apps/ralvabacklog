@@ -1,5 +1,5 @@
 ---
-adr: 9
+adr: 10
 status: accepted
 date: 2026-11-21
 project: autobacklog
@@ -20,6 +20,8 @@ what they hold.
 
 ## Decision
 
+- One module at the repo root, `go.ralva.dev/autobacklog`, named after the directory that holds
+  `go.mod`. No `go.work`, and no `replace` that points at a worktree.
 - `backlog/`, `gitdates/` and `portal/` at the module root. No `core/`.
 - `internal/mcp/` holds the MCP stdio adapter: only `cmd/rdk` imports it.
 - `contracts/schema/mcp/` holds the tool schemas and the `embed.FS` that serves them. The directory and
