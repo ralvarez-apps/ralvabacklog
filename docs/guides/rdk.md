@@ -66,9 +66,33 @@ every item with its state, path and git dates, and the HEAD commit they were rea
 what it holds for that project with the request, so an item deleted here disappears there.
 
 ```sh
-export RDK_PORTAL_TOKEN=...            # service token, never from a file in the repo
-rdk push --portal portal.example:9090  # or set RDK_PORTAL
+export RDK_PORTAL_TOKEN=...   # service token, never from a file in the repo
+rdk push                      # every repo in rdk.toml
+rdk push --root docs/backlog  # or just this backlog, ignoring the registry
 ```
+
+The client config is `rdk.toml`, in `$XDG_CONFIG_HOME/rdk` (or `~/.config/rdk`); `CONFIG_FILE_rdk` points
+at another file. The loader is the house one, so the precedence is flag > environment > file > default, and a
+key it does not know fails instead of being ignored.
+
+```toml
+portal = "portal.example:9090"
+token-env = "RDK_PORTAL_TOKEN"
+timeout = "30s"
+
+[[repos]]
+path = "~/Dev/active/projects/ralvarez-apps/autobacklog"
+
+[[repos]]
+path = "/srv/private"
+visibility = "titles-only"   # never sends a body
+```
+
+- `path` is a repo root: `~` is expanded and a relative path means relative to the working directory. `root`
+  is the backlog inside it (`docs/backlog` by default). The portal never learns a path.
+- `visibility = "titles-only"` empties the body at the mapping, so it cannot leak.
+- `token-env` names the variable with the service token; `<VAR>_FILE` is honored, so systemd's
+  `LoadCredential=` works without putting the token in the environment.
 
 - The call is idempotent: pushing the same estate twice reports `CHANGED no` the second time.
 - `--token-env` names the variable that holds the token (default `RDK_PORTAL_TOKEN`); pass

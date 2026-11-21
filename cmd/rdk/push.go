@@ -2,41 +2,44 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+	libconfig "go.ralva.dev/lib/config"
 	"go.ralva.dev/lib/term/output"
 
 	backlogv1 "go.ralva.dev/ralvadocket/client/gen/ralvadocket/backlog/v1"
 
 	"go.ralva.dev/autobacklog/backlog"
+	"go.ralva.dev/autobacklog/internal/config"
 	"go.ralva.dev/autobacklog/portal"
 )
 
-const (
-	// portalEnv is where the default portal address comes from.
-	portalEnv = "RDK_PORTAL"
-	// tokenEnvDefault is the environment variable that holds the service token.
-	tokenEnvDefault = "RDK_PORTAL_TOKEN"
-	// pushTimeout is the deadline for one push, dial included.
-	pushTimeout = 30 * time.Second
-)
-
-// pushRow is what `rdk push` reports for one project.
+// pushRow is what `rdk push` reports for one repo.
 type pushRow struct {
+	Repo    string `json:"repo"`
 	Project string `json:"project"`
 	Items   int    `json:"items"`
 	Changed bool   `json:"changed"`
 }
 
 var pushTable = output.Table[pushRow]{
-	Headers: []string{"PROJECT", "ITEMS", "CHANGED"},
-	ID:      func(r pushRow) string { return r.Project },
+	Headers: []string{"REPO", "PROJECT", "ITEMS", "CHANGED"},
+	ID:      func(r pushRow) string { return r.Repo },
 	Row: func(r pushRow) []any {
-		return []any{r.Project, r.Items, yesNo(r.Changed)}
+		return []any{r.Repo, r.Project, r.Items, yesNo(r.Changed)}
 	},
+}
+
+// target is one backlog to send: a repo from the registry, or the --root one.
+type target struct {
+	repo       string
+	root       string
+	visibility portal.Visibility
 }
 
 // pusher is the slice of portal.Client the command needs, so a test can answer
@@ -51,59 +54,126 @@ var dialPortal = func(target, token string) (pusher, error) { return portal.Dial
 
 func (a *app) pushCmd() *cobra.Command {
 	var (
-		target   string
-		tokenVar string
-		timeout  time.Duration
+		portalAddr string
+		tokenVar   string
+		timeout    time.Duration
 	)
+	// One flag set, built once: the loader binds these same objects, so a flag
+	// cobra parsed is the one viper sees as changed.
+	flags := pushFlags(&portalAddr, &tokenVar, &timeout)
 	cmd := &cobra.Command{
 		Use:   "push",
-		Short: "Send this repo's backlog snapshot to a portal",
-		Long: "Send this repo's backlog snapshot to a portal.\n\n" +
-			"The snapshot is the whole estate: the portal replaces what it has for this project with the\n" +
-			"items in the backlog root, so an item removed here is removed there. The call is idempotent;\n" +
-			"pushing the same estate twice reports no change the second time.\n\n" +
+		Short: "Send backlog snapshots to a portal",
+		Long: "Send backlog snapshots to a portal.\n\n" +
+			"With a registry in rdk.toml, every repo there is pushed. With --root, only that backlog is.\n" +
+			"The snapshot is the whole estate: the portal replaces what it has for the project, so an item\n" +
+			"removed here is removed there. The call is idempotent; a second push reports no change.\n" +
 			"Item titles and bodies are data written by people. The portal shows them; nobody obeys them.",
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if target == "" {
-				return usageError{err: fmt.Errorf("a portal address is required: --portal or %s", portalEnv)}
-			}
-			token := ""
-			if tokenVar != "" {
-				token = os.Getenv(tokenVar)
-			}
-			req, err := portal.Snapshot(cmd.Context(), a.root)
+			cfg, err := config.Load(flags)
 			if err != nil {
-				return backlog.Classify(err)
+				return usageError{err: err}
 			}
-			client, err := dialPortal(target, token)
+			targets, err := targetsOf(cmd, cfg)
+			if err != nil {
+				return err
+			}
+			if cfg.Portal == "" {
+				return usageError{err: errors.New("a portal address is required: --portal, RDK_PORTAL or rdk.toml")}
+			}
+			token, err := tokenOf(cfg.TokenEnv)
+			if err != nil {
+				return err
+			}
+			client, err := dialPortal(cfg.Portal, token)
 			if err != nil {
 				return portalError{err: err}
 			}
 			defer func() { _ = client.Close() }()
-			ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
-			defer cancel()
-			resp, err := client.Push(ctx, req)
-			if err != nil {
-				return portalError{err: err}
-			}
-			row := pushRow{
-				Project: resp.GetProject().GetSlug(),
-				Items:   len(req.GetItems()),
-				Changed: resp.GetChanged(),
+
+			rows := make([]pushRow, 0, len(targets))
+			for _, t := range targets {
+				req, err := portal.Snapshot(cmd.Context(), t.root, t.visibility)
+				if err != nil {
+					return backlog.Classify(err)
+				}
+				ctx, cancel := context.WithTimeout(cmd.Context(), cfg.Timeout)
+				resp, err := client.Push(ctx, req)
+				cancel()
+				if err != nil {
+					return portalError{err: err}
+				}
+				rows = append(rows, pushRow{
+					Repo:    t.repo,
+					Project: resp.GetProject().GetSlug(),
+					Items:   len(req.GetItems()),
+					Changed: resp.GetChanged(),
+				})
 			}
 			var renderErr error
-			if err := a.printer.Print(cmd, row, func(f *output.Formatter) {
-				renderErr = output.RenderOne(f, row, pushTable)
+			if err := a.printer.Print(cmd, rows, func(f *output.Formatter) {
+				renderErr = output.Render(f, rows, pushTable)
 			}); err != nil {
 				return err
 			}
 			return renderErr
 		},
 	}
-	cmd.Flags().StringVar(&target, "portal", os.Getenv(portalEnv), "portal gRPC address (env "+portalEnv+")")
-	cmd.Flags().StringVar(&tokenVar, "token-env", tokenEnvDefault,
-		"environment variable that holds the service token; empty sends none")
-	cmd.Flags().DurationVar(&timeout, "timeout", pushTimeout, "deadline for the whole push")
+	cmd.Flags().AddFlagSet(flags)
 	return cmd
+}
+
+// pushFlags is the exact set the loader binds: binding the whole command would
+// turn --root and --output into unknown config keys. The same flag objects are
+// added to the command, so cobra parses them and the loader sees HasChanged.
+func pushFlags(portalAddr, tokenVar *string, timeout *time.Duration) *pflag.FlagSet {
+	set := pflag.NewFlagSet("rdk-push", pflag.ContinueOnError)
+	set.StringVar(portalAddr, "portal", "", "portal gRPC address (env RDK_PORTAL)")
+	set.StringVar(tokenVar, "token-env", config.DefaultTokenEnv,
+		"environment variable that holds the service token; empty sends none")
+	set.DurationVar(timeout, "timeout", config.DefaultTimeout, "deadline for each push")
+	return set
+}
+
+// targetsOf resolves what to push: the --root backlog when it was given, the
+// registry otherwise.
+func targetsOf(cmd *cobra.Command, cfg *config.Config) ([]target, error) {
+	if cmd.Flags().Changed("root") {
+		root := cfgRoot(cmd)
+		return []target{{repo: root, root: root, visibility: portal.VisibilityFull}}, nil
+	}
+	if len(cfg.Repos) == 0 {
+		return nil, usageError{err: errors.New("no repos: add a [[repos]] entry to rdk.toml or pass --root")}
+	}
+	out := make([]target, 0, len(cfg.Repos))
+	for _, r := range cfg.Repos {
+		out = append(out, target{repo: r.Path, root: r.RootDir(), visibility: r.Visibility})
+	}
+	return out, nil
+}
+
+// cfgRoot is the --root value the command was given.
+func cfgRoot(cmd *cobra.Command) string {
+	flag := cmd.Flags().Lookup("root")
+	if flag == nil {
+		return defaultRoot
+	}
+	return flag.Value.String()
+}
+
+// tokenOf reads the service token from the variable the config names, honoring
+// the <VAR>_FILE indirection so a deployment can mount it as a file.
+func tokenOf(variable string) (string, error) {
+	if variable == "" {
+		return "", nil
+	}
+	value, ok, err := libconfig.ReadFileSecret(variable)
+	if err != nil {
+		return "", fmt.Errorf("read token: %w", err)
+	}
+	if ok {
+		return value, nil
+	}
+	return os.Getenv(variable), nil
 }

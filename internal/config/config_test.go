@@ -1,0 +1,139 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/spf13/pflag"
+
+	"go.ralva.dev/autobacklog/portal"
+)
+
+// withFile writes rdk.toml under a temporary XDG_CONFIG_HOME and returns nothing;
+// the loader looks there because dirs() follows XDG first.
+func withFile(t *testing.T, body string) {
+	t.Helper()
+	base := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", base)
+	t.Setenv("CONFIG_FILE_rdk", "")
+	t.Setenv("RDK_PORTAL", "")
+	dir := filepath.Join(base, "rdk")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "rdk.toml")
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+//nolint:paralleltest // the config loader reads the process environment, which is global.
+func TestLoadFile(t *testing.T) {
+
+	withFile(t, `
+portal = "portal.example:9090"
+token-env = "RDK_TOKEN"
+timeout = "5s"
+
+[[repos]]
+path = "~/work/one"
+
+[[repos]]
+path = "two"
+root = "backlog"
+visibility = "titles-only"
+`)
+	cfg, err := Load(pflag.NewFlagSet("test", pflag.ContinueOnError))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Portal != "portal.example:9090" || cfg.TokenEnv != "RDK_TOKEN" {
+		t.Errorf("portal/token = %q/%q", cfg.Portal, cfg.TokenEnv)
+	}
+	if cfg.Timeout != 5*time.Second {
+		t.Errorf("timeout = %s, want 5s", cfg.Timeout)
+	}
+	if len(cfg.Repos) != 2 {
+		t.Fatalf("repos = %d, want 2", len(cfg.Repos))
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := cfg.Repos[0].Path, filepath.Join(home, "work", "one"); got != want {
+		t.Errorf("repo path = %q, want %q", got, want)
+	}
+	if cfg.Repos[1].Visibility != portal.VisibilityTitlesOnly {
+		t.Errorf("visibility = %q, want titles-only", cfg.Repos[1].Visibility)
+	}
+	if got, want := cfg.Repos[1].RootDir(), filepath.Join("two", "backlog"); got != want {
+		t.Errorf("root dir = %q, want %q", got, want)
+	}
+}
+
+// The precedence is flag > environment > file > default, and an unset flag never
+// overrides: that is the house loader's contract, asserted here because rdk
+// depends on it.
+func TestLoadPrecedence(t *testing.T) {
+	withFile(t, "portal = \"from-file:1\"\ntoken-env = \"FROM_FILE\"\n")
+	t.Setenv("RDK_PORTAL", "from-env:2")
+
+	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
+	flags.String("portal", "", "")
+	flags.String("token-env", DefaultTokenEnv, "")
+	flags.Duration("timeout", DefaultTimeout, "")
+
+	cfg, err := Load(flags)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Portal != "from-env:2" {
+		t.Errorf("portal = %q, want the environment to beat the file", cfg.Portal)
+	}
+	if cfg.TokenEnv != "FROM_FILE" {
+		t.Errorf("token env = %q, want the file value", cfg.TokenEnv)
+	}
+	if cfg.Timeout != DefaultTimeout {
+		t.Errorf("timeout = %s, want the default", cfg.Timeout)
+	}
+
+	if err := flags.Set("portal", "from-flag:3"); err != nil {
+		t.Fatal(err)
+	}
+	if err := flags.Set("token-env", "FROM_FLAG"); err != nil {
+		t.Fatal(err)
+	}
+	if err := flags.Set("timeout", "1s"); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = Load(flags)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Portal != "from-flag:3" || cfg.TokenEnv != "FROM_FLAG" || cfg.Timeout != time.Second {
+		t.Errorf("flags did not win: %q/%q/%s", cfg.Portal, cfg.TokenEnv, cfg.Timeout)
+	}
+}
+
+// A key the struct does not consume is an error, so a typo in the file fails
+// here instead of being silently ignored.
+//
+//nolint:paralleltest // the config loader reads the process environment, which is global.
+func TestLoadRejectsUnknownKey(t *testing.T) {
+
+	withFile(t, "portal = \"p:1\"\nprotal = \"typo:2\"\n")
+	if _, err := Load(pflag.NewFlagSet("test", pflag.ContinueOnError)); err == nil {
+		t.Fatal("Load accepted an unknown key")
+	}
+}
+
+//nolint:paralleltest // the config loader reads the process environment, which is global.
+func TestLoadRejectsBadVisibility(t *testing.T) {
+
+	withFile(t, "portal = \"p:1\"\n\n[[repos]]\npath = \"x\"\nvisibility = \"private\"\n")
+	if _, err := Load(pflag.NewFlagSet("test", pflag.ContinueOnError)); err == nil {
+		t.Fatal("Load accepted an unknown visibility")
+	}
+}

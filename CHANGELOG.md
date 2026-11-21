@@ -26,5 +26,10 @@
 - Add `gitdates.Head`, the commit a backlog root was read at, which the snapshot carries.
 - Map a portal failure to the CLI's exit codes: a rejected snapshot is 3, a missing project 4, a conflict 5,
   and an unreachable portal or a rejected token 6.
+- Read the client config from `rdk.toml` through the house loaders (`go.ralva.dev/lib/config/viper` and
+  `go.ralva.dev/lib/config`): `portal`, `token-env`, `timeout` and a `[[repos]]` registry, with flag >
+  environment > file > default precedence and the token honored through `<VAR>_FILE`. `rdk push` with no
+  flags pushes every repo in the registry, and `--root` keeps the single-backlog form (ADR 0013).
+- Respect a repo's `visibility`: `titles-only` sends no body, emptied at the mapping so it cannot leak.
 - Say in `AGENTS.md` that mockups and the web belong to `ralvadocket`: this repo owns the file adapter, not a screen.
 - Correct the README: `rdk push` waits on the portal's snapshot endpoint (`ralvadocket#capbpx`), not on the generated client, which only replaces `portal.Item` later (ADR 0011).

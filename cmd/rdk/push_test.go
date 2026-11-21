@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -10,7 +12,7 @@ import (
 
 // fakePusher answers like a portal and records what it was asked to store.
 type fakePusher struct {
-	got     *backlogv1.PushSnapshotRequest
+	got     []*backlogv1.PushSnapshotRequest
 	changed bool
 }
 
@@ -18,7 +20,7 @@ func (f *fakePusher) Push(
 	_ context.Context,
 	req *backlogv1.PushSnapshotRequest,
 ) (*backlogv1.PushSnapshotResponse, error) {
-	f.got = req
+	f.got = append(f.got, req)
 	return &backlogv1.PushSnapshotResponse{Project: &backlogv1.Project{
 		Slug: req.GetProject().GetSlug(),
 		Name: req.GetProject().GetName(),
@@ -26,6 +28,17 @@ func (f *fakePusher) Push(
 }
 
 func (f *fakePusher) Close() error { return nil }
+
+// useFakePusher replaces the transport for one test and isolates the config.
+func useFakePusher(t *testing.T, fake *fakePusher) {
+	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("CONFIG_FILE_rdk", "")
+	t.Setenv("RDK_PORTAL", "")
+	original := dialPortal
+	dialPortal = func(_, _ string) (pusher, error) { return fake, nil }
+	t.Cleanup(func() { dialPortal = original })
+}
 
 // TestPushSendsTheSnapshot runs the command against a fake transport: the
 // backlog root becomes one snapshot request, and the row reports the project,
@@ -36,33 +49,75 @@ func TestPushSendsTheSnapshot(t *testing.T) {
 		t.Fatalf("add exit = %d, %s", code, errOut)
 	}
 	fake := &fakePusher{changed: true}
-	original := dialPortal
-	dialPortal = func(_, _ string) (pusher, error) { return fake, nil }
-	t.Cleanup(func() { dialPortal = original })
+	useFakePusher(t, fake)
 
 	code, out, errOut := rdk(t, "push", "--portal", "portal.test:443", "--root", root)
 	if code != exitOK {
 		t.Fatalf("push exit = %d, stderr = %s", code, errOut)
 	}
-	if len(fake.got.GetItems()) != 1 {
-		t.Fatalf("pushed %d items, want 1", len(fake.got.GetItems()))
+	if len(fake.got) != 1 || len(fake.got[0].GetItems()) != 1 {
+		t.Fatalf("pushed %d requests, want one with one item", len(fake.got))
 	}
-	if fake.got.GetProject().GetSlug() == "" {
+	if fake.got[0].GetProject().GetSlug() == "" {
 		t.Error("snapshot carries no project slug")
 	}
-	for _, want := range []string{"PROJECT", "ITEMS", "CHANGED", "yes"} {
+	for _, want := range []string{"REPO", "PROJECT", "ITEMS", "CHANGED", "yes"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output %q does not contain %q", out, want)
 		}
 	}
 }
 
+// TestPushReadsTheRegistry: with no --root, every repo in rdk.toml is pushed, and
+// a titles-only repo sends no body.
+func TestPushReadsTheRegistry(t *testing.T) {
+	private := newRoot(t)
+	if code, _, errOut := rdk(t, "add", "Private work", "--section", "api", "--root", private); code != exitOK {
+		t.Fatalf("add exit = %d, %s", code, errOut)
+	}
+	fake := &fakePusher{changed: true}
+	useFakePusher(t, fake)
+	// useFakePusher set XDG_CONFIG_HOME; write the file where the loader looks.
+	dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "rdk")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := "portal = \"portal.test:443\"\n\n" +
+		"[[repos]]\npath = " + quote(filepath.Dir(filepath.Dir(private))) + "\nvisibility = \"titles-only\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "rdk.toml"), []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	code, out, errOut := rdk(t, "push")
+	if code != exitOK {
+		t.Fatalf("push exit = %d, stderr = %s", code, errOut)
+	}
+	if len(fake.got) != 1 {
+		t.Fatalf("pushed %d repos, want 1", len(fake.got))
+	}
+	items := fake.got[0].GetItems()
+	if len(items) != 1 {
+		t.Fatalf("items = %d, want 1", len(items))
+	}
+	if items[0].GetBody() != "" {
+		t.Errorf("titles-only repo sent a body: %q", items[0].GetBody())
+	}
+	if !strings.Contains(out, filepath.Dir(filepath.Dir(private))) {
+		t.Errorf("output %q names no repo", out)
+	}
+}
+
 // TestPushNeedsAPortal: without an address there is nowhere to send, and that is
 // a usage error rather than a data one.
 func TestPushNeedsAPortal(t *testing.T) {
-	t.Setenv(portalEnv, "")
+	useFakePusher(t, &fakePusher{})
 	root := newRoot(t)
 	if code, _, _ := rdk(t, "push", "--root", root); code != exitUsage {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
+}
+
+// quote TOML-quotes a path for the generated config file.
+func quote(s string) string {
+	return `"` + strings.ReplaceAll(s, `\`, `\\`) + `"`
 }
