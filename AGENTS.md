@@ -3,8 +3,9 @@
 `rdk` and its library: the file adapter for per-item Markdown backlogs kept in git. It reads and writes
 `docs/backlog/<state>/<id>-<slug>.md` through one write path, serves the backlog to agents over a local MCP
 server, and (planned) pushes a snapshot of each project to a `ralvadocket` portal. One Go module at the root.
-Out of scope: any server, web UI, database, reports, collectors or DevTrack. Those live in `ralvadocket` and
-`autoreports`; the split is designed in `ralvarez-apps/autoreports` (`docs/designs/2026-11-04-ralvadocket-unification.md`,
+Out of scope: any server, web UI, mockups, database, reports, collectors or DevTrack. Those live in
+`ralvadocket` and `autoreports`; a mockup or a web screen is a `ralvadocket` concern even when it shows this
+backlog. The split is designed in `ralvarez-apps/autoreports` (`docs/designs/2026-11-04-ralvadocket-unification.md`,
 `docs/plans/2026-11-04-ralvadocket-split-plan.md`).
 
 ## Commands
@@ -40,4 +41,4 @@ Out of scope: any server, web UI, database, reports, collectors or DevTrack. Tho
 
 - **Always:** run `task ci` before calling a change done; keep new behavior behind the library, not in `cmd/` or `internal/mcp/`.
 - **Ask first:** moving or rewriting history, changing the item or project schema, anything that makes the repo public, adding a dependency on `ralvadocket` other than its generated client.
-- **Never:** add a server, a database or a web UI here; read files outside the configured roots; push or commit unless asked; commit a `go.work` or a `replace` that points at a worktree.
+- **Never:** add a server, a database, a web UI or mockups here; read files outside the configured roots; push or commit unless asked; commit a `go.work` or a `replace` that points at a worktree.

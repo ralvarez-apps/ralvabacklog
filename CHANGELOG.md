@@ -19,3 +19,4 @@
 - Cache the git dates of a listing by HEAD: the MCP server keeps them in `gitdates.Cache` (through `backlog.Reader`) and drops them when HEAD moves, so `list_items` and `get_item` walk the history once per commit instead of once per call.
 - Add ADR 0011 and accept ADR 0008: `rdk push` sends `portal.Item`, a copy of the portal's `Item` contract owned here, so the push does not wait for `ralvadocket`'s generated client. `portal/contract_test.go` pins the wire keys to the contract in both directions.
 - Bump `go.ralva.dev/lib/mcpserver` to v0.14.0: the client config package moved from `config` to `clientconfig` and `rdk mcp install` follows it.
+- Say in `AGENTS.md` that mockups and the web belong to `ralvadocket`: this repo owns the file adapter, not a screen.
