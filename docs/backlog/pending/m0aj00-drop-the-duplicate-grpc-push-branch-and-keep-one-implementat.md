@@ -21,3 +21,8 @@ mapping (`portal.NewItem`), the registry read through the house loaders, `titles
 
 Done when `feat/grpc-push` is deleted (or reduced to anything uniquely worth keeping), the main worktree is
 back on `main`, and one push implementation is all `git grep` finds.
+
+**2026-11-21: done.** Kept `feat/rdk-push` and took the two ideas worth having from the other branch: the
+`errkind` classification of the portal's reasons, and `$VAR` expansion plus remote rejection for registry
+paths. Deleted `feat/grpc-push` at `9fe44bc`; the commits remain in the reflog for recovery. `feat/push`
+was merged long ago and its worktree is tracked by `vvthx3`.
