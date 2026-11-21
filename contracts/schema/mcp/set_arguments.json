@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Item id (e.g. k7f3qz) or <project>#<id> for another project."
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "p0",
+        "p1",
+        "p2",
+        "p3"
+      ]
+    },
+    "section": {
+      "type": "string",
+      "minLength": 1
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "description": "Replaces the topics."
+    },
+    "blocked_by": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "description": "Replaces the blockers."
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "description": "Replaces the related items."
+    }
+  },
+  "required": [
+    "ref"
+  ],
+  "title": "SetArguments",
+  "description": "Changes only the fields given. The body and the state do not change.",
+  "$id": "https://ralvarez.dev/autobacklog/contracts/schema/mcp/set_arguments.json"
+}

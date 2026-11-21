@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"go.ralva.dev/lib/term/output"
 
-	"go.ralva.dev/autobacklog/core/backlog"
+	"go.ralva.dev/autobacklog/backlog"
 )
 
 // itemTable renders items as rows for the table output.
@@ -76,7 +76,7 @@ func (a *app) addCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			item, err := backlog.Add(a.root, backlog.NewItem{
+			item, err := backlog.Add(a.root, backlog.Draft{
 				Title:     args[0],
 				Priority:  backlog.Priority(priority),
 				Section:   section,

@@ -13,11 +13,11 @@ import (
 
 	"go.ralva.dev/lib/mcpserver/config"
 
-	rdkmcp "go.ralva.dev/autobacklog/mcp"
+	rdkmcp "go.ralva.dev/autobacklog/internal/mcp"
 )
 
 // mcpCmd serves the backlog over MCP, or writes the server into a client's
-// config. The server code lives in mcp/; this file is the entry point,
+// config. The server code lives in internal/mcp/; this file is the entry point,
 // the same way `rsk mcp` is the entry point of the rsk server.
 func (a *app) mcpCmd() *cobra.Command {
 	var readOnly bool

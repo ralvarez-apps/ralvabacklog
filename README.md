@@ -6,7 +6,7 @@ Each backlog item is one Markdown file under `docs/backlog/<state>/<id>-<slug>.m
 
 ## Status
 
-The file adapter is here, with its history: `rdk`, `core/backlog`, `core/gitdates`, the item contracts and the local MCP server were moved from `ralvadocket` with `git filter-repo`. They build and pass their tests under the module `go.ralva.dev/autobacklog`.
+The file adapter is here, with its history: `rdk`, `backlog`, `gitdates`, the item contracts and the local MCP server were moved from `ralvadocket` with `git filter-repo`. They build and pass their tests under the module `go.ralva.dev/autobacklog`.
 
 Not done yet: `rdk push` (it needs the portal's generated client, which `ralvadocket` has not published), the client config and the timer example. The plan is this repo's own backlog (`docs/backlog/`), managed with `rdk`.
 

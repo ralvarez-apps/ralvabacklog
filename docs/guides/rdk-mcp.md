@@ -8,8 +8,8 @@ related: [guides/rdk.md, adr/0003-random-id-and-item-schema.md, adr/0007-the-mcp
 # The rdk MCP server
 
 `rdk mcp` serves the backlog to an agent over MCP, on stdio. It is the same
-library as the rest of the CLI (`core/backlog`), so an agent and a person get the
-same rules and the same errors. The server code lives in `mcp/`; `rdk
+library as the rest of the CLI (`backlog`), so an agent and a person get the
+same rules and the same errors. The server code lives in `internal/mcp/`; `rdk
 mcp` is only the entry point (ADR 0007).
 
 ## Run it
@@ -70,7 +70,7 @@ Start with `--read-only` until you trust the agent with writes.
 
 `<ref>` is an id such as `k7f3qz`, or `<project>#<id>` for another project.
 
-The argument schemas and output schemas live in `contracts/mcp/`. Every tool
+The argument schemas and output schemas live in `contracts/schema/mcp/`. Every tool
 advertises its output schema, so a client can check results.
 
 ## What the agent sees

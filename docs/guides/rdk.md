@@ -8,7 +8,7 @@ related: [adr/0001-backlog-one-file-per-item.md, adr/0003-random-id-and-item-sch
 # Using the rdk CLI
 
 `rdk` manages the per-item backlog of a repo under `docs/backlog/`. It is a thin
-layer over the library in `core/backlog`, so every rule (ADR-0003, the transitions,
+layer over the library in `backlog`, so every rule (ADR-0003, the transitions,
 the checks) lives in one place.
 
 ## Setup

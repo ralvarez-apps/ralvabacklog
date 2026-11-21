@@ -1,4 +1,4 @@
-// Command rdk is the backlog CLI. It is a thin layer over core/backlog: parsing,
+// Command rdk is the backlog CLI. It is a thin layer over backlog: parsing,
 // validation, and transitions all live in the library.
 package main
 
@@ -12,7 +12,7 @@ import (
 	"go.ralva.dev/lib/errkind"
 	"go.ralva.dev/lib/term/cli"
 
-	"go.ralva.dev/autobacklog/core/backlog"
+	"go.ralva.dev/autobacklog/backlog"
 )
 
 // Exit codes. Scripts can branch on them; the message goes to stderr.
