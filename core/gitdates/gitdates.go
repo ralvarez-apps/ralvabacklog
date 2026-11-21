@@ -5,6 +5,7 @@ package gitdates
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,7 +35,7 @@ type fileChange struct {
 // It walks the whole history for the one name, so a rename from anywhere in the
 // tree is followed. A listing wants ForTree instead: this one costs a diff per
 // commit per file, which is the cost ForTree exists to avoid.
-func ForFile(file string) (Dates, error) {
+func ForFile(ctx context.Context, file string) (Dates, error) {
 	abs, err := filepath.Abs(file)
 	if err != nil {
 		return Dates{}, err
@@ -58,14 +59,14 @@ func ForFile(file string) (Dates, error) {
 	if err != nil {
 		return Dates{}, err
 	}
-	return follow(repo, head.Hash(), filepath.ToSlash(rel))
+	return follow(ctx, repo, head.Hash(), filepath.ToSlash(rel))
 }
 
 // follow walks history from `from` backwards, one diff per commit against its
 // first parent, and tracks one file's name through renames. The walk runs to the
 // root commit, so an earlier add of the same name still counts for created_at,
 // as `git log --follow --diff-filter=A` does.
-func follow(repo *git.Repository, from plumbing.Hash, name string) (Dates, error) {
+func follow(ctx context.Context, repo *git.Repository, from plumbing.Hash, name string) (Dates, error) {
 	commits, err := repo.Log(&git.LogOptions{From: from, Order: git.LogOrderCommitterTime})
 	if err != nil {
 		return Dates{}, err
@@ -75,7 +76,10 @@ func follow(repo *git.Repository, from plumbing.Hash, name string) (Dates, error
 	var dates Dates
 	current := name // the file's name at this point in history
 	err = commits.ForEach(func(c *object.Commit) error {
-		changes, err := fileChanges(c, "")
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("history walk: %w", err)
+		}
+		changes, err := fileChanges(ctx, c, "")
 		if err != nil {
 			return err
 		}
@@ -112,7 +116,7 @@ func follow(repo *git.Repository, from plumbing.Hash, name string) (Dates, error
 //
 // A dir outside a git work tree, or a repo without commits, returns an empty map
 // and no error. Files that no commit touches are absent from the map.
-func ForTree(dir string) (map[string]Dates, error) {
+func ForTree(ctx context.Context, dir string) (map[string]Dates, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
@@ -141,7 +145,7 @@ func ForTree(dir string) (map[string]Dates, error) {
 		prefix = ""
 	}
 
-	tracked, err := walk(repo, head.Hash(), prefix)
+	tracked, err := walk(ctx, repo, head.Hash(), prefix)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +193,7 @@ func WorktreeRoot(dir string) (string, bool) {
 // Commits whose subtree at prefix is unchanged against their first parent are
 // skipped without a diff: most commits of a repo touch files outside the
 // backlog, and diffing their whole tree is the cost that makes an index slow.
-func walk(repo *git.Repository, from plumbing.Hash, prefix string) (map[string]Dates, error) {
+func walk(ctx context.Context, repo *git.Repository, from plumbing.Hash, prefix string) (map[string]Dates, error) {
 	commits, err := repo.Log(&git.LogOptions{From: from, Order: git.LogOrderCommitterTime})
 	if err != nil {
 		return nil, err
@@ -201,6 +205,9 @@ func walk(repo *git.Repository, from plumbing.Hash, prefix string) (map[string]D
 	alias := map[string]string{} // historical name -> name in the current tree
 
 	err = commits.ForEach(func(c *object.Commit) error {
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("history walk: %w", err)
+		}
 		touched, err := subtreeChanged(c, prefix)
 		if err != nil {
 			return err
@@ -208,7 +215,7 @@ func walk(repo *git.Repository, from plumbing.Hash, prefix string) (map[string]D
 		if !touched {
 			return nil
 		}
-		changes, err := fileChanges(c, prefix)
+		changes, err := fileChanges(ctx, c, prefix)
 		if err != nil {
 			return err
 		}
@@ -316,9 +323,15 @@ func subtreeHash(c *object.Commit, prefix string) (plumbing.Hash, bool, error) {
 	return entry.Hash, true, nil
 }
 
-// fileChanges lists the file-level changes of c against its first parent. The
-// root commit has no parent, so every file under prefix counts as added.
-func fileChanges(c *object.Commit, prefix string) ([]fileChange, error) {
+// fileChanges lists the file-level changes of c against its first parent, for
+// the files under prefix; names are relative to the repo root. The root commit
+// has no parent, so every file under prefix counts as added.
+//
+// Only the subtree at prefix is diffed. Rename detection compares every added
+// file with every deleted one, so diffing the whole tree makes a commit that
+// moves thousands of files elsewhere in the repo cost minutes. A rename from
+// outside prefix into it is seen as an add, as ForTree documents.
+func fileChanges(ctx context.Context, c *object.Commit, prefix string) ([]fileChange, error) {
 	tree, err := c.Tree()
 	if err != nil {
 		return nil, err
@@ -334,20 +347,49 @@ func fileChanges(c *object.Commit, prefix string) ([]fileChange, error) {
 	if err != nil {
 		return nil, err
 	}
-	changes, err := object.DiffTreeWithOptions(
-		context.Background(),
-		parentTree,
-		tree,
-		&object.DiffTreeOptions{DetectRenames: true},
-	)
+	from, err := subtree(parentTree, prefix)
+	if err != nil {
+		return nil, err
+	}
+	to, err := subtree(tree, prefix)
+	if err != nil {
+		return nil, err
+	}
+	changes, err := object.DiffTreeWithOptions(ctx, from, to, &object.DiffTreeOptions{DetectRenames: true})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]fileChange, 0, len(changes))
 	for _, ch := range changes {
-		out = append(out, fileChange{from: ch.From.Name, to: ch.To.Name})
+		out = append(out, fileChange{from: withPrefix(prefix, ch.From.Name), to: withPrefix(prefix, ch.To.Name)})
 	}
 	return out, nil
+}
+
+// subtree returns the tree at prefix, or nil (an empty tree to the diff) when
+// the commit has no such directory. An empty prefix is the whole tree.
+func subtree(tree *object.Tree, prefix string) (*object.Tree, error) {
+	if prefix == "" {
+		return tree, nil
+	}
+	sub, err := tree.Tree(prefix)
+	switch {
+	case err == nil:
+		return sub, nil
+	case errors.Is(err, object.ErrDirectoryNotFound), errors.Is(err, object.ErrEntryNotFound):
+		return nil, nil //nolint:nilnil // a nil tree is an empty side of the diff
+	default:
+		return nil, err
+	}
+}
+
+// withPrefix puts prefix back on a name relative to it. An empty name stays
+// empty: it marks the missing side of an add or a delete.
+func withPrefix(prefix, name string) string {
+	if prefix == "" || name == "" {
+		return name
+	}
+	return prefix + "/" + name
 }
 
 // rootFiles lists the files the root commit adds under prefix. A root commit is

@@ -1,8 +1,11 @@
 package gitdates
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -54,7 +57,7 @@ func TestForFileOutsideRepo(t *testing.T) {
 	t.Parallel()
 	file := filepath.Join(t.TempDir(), "x.md")
 	writeFile(t, file, "x")
-	d, err := ForFile(file)
+	d, err := ForFile(t.Context(), file)
 	if err != nil {
 		t.Fatalf("ForFile outside a repo: %v", err)
 	}
@@ -82,7 +85,7 @@ func TestForFileDatesFollowTheMove(t *testing.T) {
 	writeFile(t, done, body+"edited later\n")
 	commitAt(t, repo, day(3))
 
-	d, err := ForFile(done)
+	d, err := ForFile(t.Context(), done)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +118,7 @@ func TestForFileOldestAddWinsAfterReadd(t *testing.T) {
 	writeFile(t, done, body)
 	commitAt(t, repo, day(4)) // moved to done
 
-	d, err := ForFile(done)
+	d, err := ForFile(t.Context(), done)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +138,7 @@ func TestForFileUncommittedInRepoWithHistory(t *testing.T) {
 
 	untracked := filepath.Join(dir, "aaaaaa-y.md")
 	writeFile(t, untracked, "y")
-	d, err := ForFile(untracked)
+	d, err := ForFile(t.Context(), untracked)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +152,7 @@ func TestForFileRepoWithoutCommits(t *testing.T) {
 	dir, _ := initRepo(t)
 	file := filepath.Join(dir, "k7f3qz-x.md")
 	writeFile(t, file, "x")
-	d, err := ForFile(file)
+	d, err := ForFile(t.Context(), file)
 	if err != nil {
 		t.Fatalf("repo without commits: %v", err)
 	}
@@ -167,7 +170,7 @@ func TestForTreeIsRelativeToTheDir(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "README.md"), "outside the backlog\n")
 	commitAt(t, repo, day(1))
 
-	dates, err := ForTree(backlog)
+	dates, err := ForTree(t.Context(), backlog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +205,7 @@ func TestForTreeFollowsEveryRenameInOnePass(t *testing.T) {
 	writeFile(t, moved, body+"edited later\n")
 	commitAt(t, repo, day(3))
 
-	dates, err := ForTree(backlog)
+	dates, err := ForTree(t.Context(), backlog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,5 +218,81 @@ func TestForTreeFollowsEveryRenameInOnePass(t *testing.T) {
 	}
 	if !movedDates.DoneAt.Equal(day(2)) {
 		t.Errorf("DoneAt = %v, want %v", movedDates.DoneAt, day(2))
+	}
+}
+
+// A commit that moves many files outside the backlog must not reach the diff:
+// rename detection compares every add with every delete, so one such commit
+// made a listing take half a minute. The changes it reports are only the
+// backlog's own.
+func TestFileChangesSeeOnlyThePrefix(t *testing.T) {
+	t.Parallel()
+	dir, repo := initRepo(t)
+	const prefix = "docs/backlog"
+	const body = "---\ntitle: x\n---\nbody that stays the same across the move\n"
+	pending := filepath.Join(dir, prefix, "pending", "k7f3qz-x.md")
+	active := filepath.Join(dir, prefix, "active", "k7f3qz-x.md")
+
+	writeFile(t, pending, body)
+	for _, name := range []string{"a", "b", "c"} {
+		writeFile(t, filepath.Join(dir, "frontend", name+".ts"), "file "+name+"\n")
+	}
+	commitAt(t, repo, day(1))
+
+	// One commit renames frontend/ to web/ and moves the item.
+	if err := os.RemoveAll(filepath.Join(dir, "frontend")); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"a", "b", "c"} {
+		writeFile(t, filepath.Join(dir, "web", name+".ts"), "file "+name+"\n")
+	}
+	if err := os.Remove(pending); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, active, body)
+	commitAt(t, repo, day(2))
+
+	head, err := repo.Head()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := repo.CommitObject(head.Hash())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := fileChanges(t.Context(), c, prefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []fileChange{{
+		from: prefix + "/pending/k7f3qz-x.md",
+		to:   prefix + "/active/k7f3qz-x.md",
+	}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("fileChanges = %+v, want %+v", got, want)
+	}
+
+	// Without a prefix the whole tree is diffed, and the frontend/ move shows up.
+	all, err := fileChanges(t.Context(), c, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) <= len(want) {
+		t.Fatalf("whole-tree diff should include the files outside the prefix, got %+v", all)
+	}
+}
+
+func TestForTreeStopsWhenTheContextIsCancelled(t *testing.T) {
+	t.Parallel()
+	dir, repo := initRepo(t)
+	backlog := filepath.Join(dir, "docs", "backlog")
+	writeFile(t, filepath.Join(backlog, "pending", "aaaaaa-one.md"), "one")
+	commitAt(t, repo, day(1))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := ForTree(ctx, backlog); !errors.Is(err, context.Canceled) {
+		t.Fatalf("ForTree with a cancelled context = %v, want context.Canceled", err)
 	}
 }

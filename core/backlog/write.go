@@ -1,6 +1,7 @@
 package backlog
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -159,7 +160,8 @@ func transition(root string, ref Ref, from []State, to State, mutate func(*itemF
 			return err
 		}
 		item.Blocked = isBlocked(item, stateIndex(fresh))
-		dates, err := datesOf(root)
+		// A write is short and runs under the lock; only a listing is worth canceling.
+		dates, err := datesOf(context.Background(), root)
 		if err != nil {
 			return err
 		}

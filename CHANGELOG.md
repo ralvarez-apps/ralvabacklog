@@ -7,3 +7,4 @@
 - Move the module path to `go.ralva.dev/autobacklog`; the Go libraries it requires moved to `go.ralva.dev` too.
 - Add the repo skeleton: Taskfile, mise pins, golangci-lint, CI workflow, pre-commit, docs skeleton, `AGENTS.md`.
 - Add ADR 0008 (proposed): autobacklog is the file adapter, in its own repo.
+- Fix `rdk list` and the MCP `list_items` and `get_item` tools hanging on repos with a commit that moves many files outside the backlog: `gitdates` now diffs only the backlog subtree. `backlog.ListItems`, `backlog.GetItem`, `gitdates.ForTree` and `gitdates.ForFile` take a `context.Context`, so a cancelled MCP request stops the history walk.

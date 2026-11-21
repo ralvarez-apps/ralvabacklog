@@ -7,6 +7,7 @@ package backlog
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -24,7 +25,7 @@ func ListProjects(root string) ([]Project, error) {
 }
 
 // ListItems returns the items in root that match f, ordered by state, then id.
-func ListItems(root string, f Filter) ([]Item, error) {
+func ListItems(ctx context.Context, root string, f Filter) ([]Item, error) {
 	proj, err := readProject(root)
 	if err != nil {
 		return nil, err
@@ -34,7 +35,7 @@ func ListItems(root string, f Filter) ([]Item, error) {
 		return nil, errors.Join(errs...)
 	}
 	states := stateIndex(entries)
-	dates, err := datesOf(root)
+	dates, err := datesOf(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +57,7 @@ func ListItems(root string, f Filter) ([]Item, error) {
 }
 
 // GetItem returns an item by reference.
-func GetItem(root string, ref Ref) (Item, error) {
+func GetItem(ctx context.Context, root string, ref Ref) (Item, error) {
 	proj, err := readProject(root)
 	if err != nil {
 		return Item{}, err
@@ -77,7 +78,7 @@ func GetItem(root string, ref Ref) (Item, error) {
 		return Item{}, err
 	}
 	item.Blocked = isBlocked(item, stateIndex(entries))
-	dates, err := datesOf(root)
+	dates, err := datesOf(ctx, root)
 	if err != nil {
 		return Item{}, err
 	}

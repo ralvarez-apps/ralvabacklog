@@ -1,6 +1,7 @@
 package backlog
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -165,8 +166,8 @@ func isBlocked(item Item, states map[string]State) bool {
 // datesOf reads the git dates of every file under root in one pass over the
 // history. A listing asks once, not once per item: the walk costs a diff per
 // commit either way, and per-item walks multiply it by the number of files.
-func datesOf(root string) (map[string]gitdates.Dates, error) {
-	dates, err := gitdates.ForTree(root)
+func datesOf(ctx context.Context, root string) (map[string]gitdates.Dates, error) {
+	dates, err := gitdates.ForTree(ctx, root)
 	if err != nil {
 		return nil, fmt.Errorf("git dates: %w", err)
 	}
