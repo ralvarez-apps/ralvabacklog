@@ -88,8 +88,9 @@ path = "/srv/private"
 visibility = "titles-only"   # never sends a body
 ```
 
-- `path` is a repo root: `~` is expanded and a relative path means relative to the working directory. `root`
-  is the backlog inside it (`docs/backlog` by default). The portal never learns a path.
+- `path` is a repo root: `~` and `$VAR`/`${VAR}` are expanded, an unset variable is an error, and a relative
+  path means relative to the working directory. A git remote is rejected: clone it and name the checkout.
+  `root` is the backlog inside it (`docs/backlog` by default). The portal never learns a path.
 - `visibility = "titles-only"` empties the body at the mapping, so it cannot leak.
 - `token-env` names the variable with the service token; `<VAR>_FILE` is honored, so systemd's
   `LoadCredential=` works without putting the token in the environment.
@@ -151,7 +152,10 @@ Scripts can branch on these. The message goes to stderr.
 | 3 | The backlog data is invalid (`rdk check` reports it) |
 | 4 | Root or item not found |
 | 5 | Conflict: invalid transition, duplicate id, or a non-empty migration target |
-| 6 | Lock held, the commit could not be made, or the portal refused or did not answer |
+| 6 | Lock held, the commit could not be made, the portal refused (a bad token included) or did not answer |
+
+A portal failure is classified from the reason the server attaches, not from the message, so a rejected
+snapshot exits 3, a missing project 4, a conflict 5 and an unreachable or unauthorised portal 6.|
 
 ## Pre-commit
 

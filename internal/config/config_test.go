@@ -138,3 +138,37 @@ func TestLoadRejectsBadVisibility(t *testing.T) {
 		t.Fatalf("Load = %v, want ErrUnknownVisibility", err)
 	}
 }
+
+// A repo path can come from the environment; a variable that is not set fails
+// instead of becoming an empty path.
+func TestLoadExpandsVariables(t *testing.T) {
+	withFile(t, "portal = \"p:1\"\n\n[[repos]]\npath = \"${TEST_REPO}/work\"\n")
+	t.Setenv("TEST_REPO", "srv")
+	cfg, err := Load(pflag.NewFlagSet("test", pflag.ContinueOnError))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if got, want := cfg.Repos[0].Path, filepath.Join("srv", "work"); got != want {
+		t.Errorf("path = %q, want %q", got, want)
+	}
+}
+
+//
+//nolint:paralleltest // the config loader reads the process environment, which is global.
+func TestLoadRejectsUnsetVariable(t *testing.T) {
+	withFile(t, "portal = \"p:1\"\n\n[[repos]]\npath = \"${RDK_TEST_UNSET}/work\"\n")
+	if _, err := Load(pflag.NewFlagSet("test", pflag.ContinueOnError)); !errors.Is(err, ErrUnsetVariable) {
+		t.Fatalf("Load = %v, want ErrUnsetVariable", err)
+	}
+}
+
+// The registry names local checkouts: a remote is rejected with a message
+// instead of being treated as a relative path.
+//
+//nolint:paralleltest // the config loader reads the process environment, which is global.
+func TestLoadRejectsRemote(t *testing.T) {
+	withFile(t, "portal = \"p:1\"\n\n[[repos]]\npath = \"git@github.com:org/repo.git\"\n")
+	if _, err := Load(pflag.NewFlagSet("test", pflag.ContinueOnError)); !errors.Is(err, ErrRemoteRepo) {
+		t.Fatalf("Load = %v, want ErrRemoteRepo", err)
+	}
+}

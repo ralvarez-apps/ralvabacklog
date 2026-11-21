@@ -31,5 +31,9 @@
   environment > file > default precedence and the token honored through `<VAR>_FILE`. `rdk push` with no
   flags pushes every repo in the registry, and `--root` keeps the single-backlog form (ADR 0013).
 - Respect a repo's `visibility`: `titles-only` sends no body, emptied at the mapping so it cannot leak.
+- Resolve a repo path's `$VAR`/`${VAR}` too, fail on one that is not set, and reject a git remote with a
+  message instead of reading it as a path.
+- Classify a portal failure with `portal.Classify`: the reason the server attaches maps to the house error
+  kinds, so `rdk push` reports the same exit codes as every other command without a gRPC switch of its own.
 - Say in `AGENTS.md` that mockups and the web belong to `ralvadocket`: this repo owns the file adapter, not a screen.
 - Correct the README: `rdk push` waits on the portal's snapshot endpoint (`ralvadocket#capbpx`), not on the generated client, which only replaces `portal.Item` later (ADR 0011).

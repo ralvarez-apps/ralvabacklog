@@ -67,6 +67,12 @@ var (
 	// ErrUnknownVisibility is wrapped when a repo names a visibility the wire
 	// does not know.
 	ErrUnknownVisibility = errors.New("unknown visibility")
+	// ErrUnsetVariable is wrapped when a repo path names a variable that is not
+	// set: a missing HOME must not become an empty path.
+	ErrUnsetVariable = errors.New("unset variable")
+	// ErrRemoteRepo is wrapped when a repo path is a git remote. A push reads a
+	// local checkout, so the registry names paths, not URLs.
+	ErrRemoteRepo = errors.New("remote repo, clone it and use the local path")
 )
 
 // Load reads the configuration, with flags bound by name, and returns it
@@ -91,7 +97,9 @@ func Load(flags *pflag.FlagSet) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}
-	cfg.normalize()
+	if err := cfg.normalize(); err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
 	return cfg, nil
 }
 
@@ -127,16 +135,44 @@ func (r Repo) RootDir() string {
 	return filepath.Join(r.Path, r.Root)
 }
 
-// normalize applies the values an absent field means, so callers never see an
-// empty visibility or an unexpanded ~.
-func (c *Config) normalize() {
+// normalize applies the values an absent field means and resolves every path, so
+// callers never see an empty visibility, an unexpanded variable or a bare ~.
+func (c *Config) normalize() error {
+	var errs []error
 	for i := range c.Repos {
 		r := &c.Repos[i]
-		r.Path = expandHome(strings.TrimSpace(r.Path))
+		path, err := resolvePath(r.Path)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("repos[%d]: %w", i, err))
+			continue
+		}
+		r.Path = path
 		if r.Visibility == "" {
 			r.Visibility = portal.VisibilityFull
 		}
 	}
+	return errors.Join(errs...)
+}
+
+// resolvePath expands $VAR and ${VAR}, expands a leading ~, and rejects a git
+// remote. Relative paths are left for Repo.RootDir, which joins them from the
+// working directory.
+func resolvePath(raw string) (string, error) {
+	var missing []string
+	expanded := os.Expand(strings.TrimSpace(raw), func(name string) string {
+		value, ok := os.LookupEnv(name)
+		if !ok {
+			missing = append(missing, name)
+		}
+		return value
+	})
+	if len(missing) > 0 {
+		return "", fmt.Errorf("%w: %s", ErrUnsetVariable, strings.Join(missing, ", "))
+	}
+	if strings.Contains(expanded, "://") || strings.HasPrefix(expanded, "git@") {
+		return "", fmt.Errorf("%w: %s", ErrRemoteRepo, expanded)
+	}
+	return expandHome(expanded), nil
 }
 
 // dirs is where rdk.toml is looked for. It follows the XDG convention, which the

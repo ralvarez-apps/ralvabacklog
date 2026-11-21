@@ -104,7 +104,7 @@ func (a *app) pushCmd() *cobra.Command {
 			}
 			client, err := a.dial(cfg.Portal, token)
 			if err != nil {
-				return portalError{err: err}
+				return portal.Classify(err)
 			}
 			defer func() { _ = client.Close() }()
 
@@ -118,7 +118,7 @@ func (a *app) pushCmd() *cobra.Command {
 				resp, err := client.Push(ctx, req)
 				cancel()
 				if err != nil {
-					return portalError{err: err}
+					return portal.Classify(err)
 				}
 				rows = append(rows, pushRow{
 					Repo:    t.repoPath,
