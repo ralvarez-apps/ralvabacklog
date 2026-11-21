@@ -9,3 +9,4 @@
 - Add ADR 0008 (proposed): autobacklog is the file adapter, in its own repo.
 - Fix `rdk list` and the MCP `list_items` and `get_item` tools hanging on repos with a commit that moves many files outside the backlog: `gitdates` now diffs only the backlog subtree. `backlog.ListItems`, `backlog.GetItem`, `gitdates.ForTree` and `gitdates.ForFile` take a `context.Context`, so a cancelled MCP request stops the history walk.
 - Register the `rdk` MCP server in `.mcp.json` with `rdk mcp install --read-only`, move `opencode.json` to the `mcp.servers` layout OpenCode 2 writes, and document the install, `PATH` and shim caveats in the MCP guide.
+- Add `core/push` and its `ItemFromBacklog` mapping: the parsed item becomes the portal's `Item`, with the state and path from the folder, the dates from git, empty arrays instead of null, and null dates for an item no commit has seen yet.
