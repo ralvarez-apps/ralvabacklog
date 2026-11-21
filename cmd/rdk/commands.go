@@ -216,7 +216,7 @@ func (a *app) listCmd() *cobra.Command {
 			if cmd.Flags().Changed("blocked") {
 				filter.Blocked = &blocked
 			}
-			items, err := backlog.ListItems(cmd.Context(), a.root, filter)
+			items, err := backlog.List(cmd.Context(), a.root, filter)
 			if err != nil {
 				return err
 			}

@@ -218,7 +218,7 @@ func TestForbiddenFrontmatterKeysNeverReachTheItem(t *testing.T) {
 			root := newBacklog(t)
 			doc := "---\ntitle: x\npriority: p0\nsection: api\n" + tc.line + "---\n"
 			writeFile(t, root, "pending/aaaaaa-x.md", doc)
-			_, err := backlog.ListItems(t.Context(), root, backlog.Filter{})
+			_, err := backlog.List(t.Context(), root, backlog.Filter{})
 			if !errors.Is(err, backlog.ErrInvalidFrontmatter) {
 				t.Fatalf("ListItems = %v, want ErrInvalidFrontmatter", err)
 			}
@@ -245,7 +245,7 @@ func TestRenameMapsTheNewStateAndBothDates(t *testing.T) {
 	writeFile(t, root, "done/k7f3qz-ship-it.md", body)
 	commitAt(t, repo, day(2))
 
-	items, err := backlog.ListItems(t.Context(), root, backlog.Filter{})
+	items, err := backlog.List(t.Context(), root, backlog.Filter{})
 	if err != nil {
 		t.Fatal(err)
 	}

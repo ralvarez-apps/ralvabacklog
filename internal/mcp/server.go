@@ -13,6 +13,8 @@ import (
 	"go.ralva.dev/lib/mcpserver"
 
 	"go.ralva.dev/autobacklog/backlog"
+
+	// Aliased because this package is also called mcp.
 	mcpschema "go.ralva.dev/autobacklog/contracts/schema/mcp"
 )
 

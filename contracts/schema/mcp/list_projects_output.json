@@ -2,28 +2,37 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ListProjectsOutput",
   "description": "The project declared in project.md.",
-  "type": "array",
-  "items": {
-    "type": "object",
-    "required": [
-      "slug",
-      "name",
-      "sections"
-    ],
-    "additionalProperties": false,
-    "properties": {
-      "slug": {
-        "type": "string"
-      },
-      "name": {
-        "type": "string"
-      },
-      "sections": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        },
-        "minItems": 1
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "projects"
+  ],
+  "properties": {
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "sections"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        }
       }
     }
   },

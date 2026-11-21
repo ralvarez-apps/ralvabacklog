@@ -3,8 +3,7 @@ adr: 10
 status: accepted
 date: 2026-11-21
 project: autobacklog
-supersedes: 2
-related: [adr/0002-go-module-at-root.md, adr/0008-autobacklog-is-the-file-adapter.md]
+related: [adr/0002-go-module-at-root.md, adr/0008-autobacklog-is-the-file-adapter.md, adr/0009-module-path-and-package-layout.md]
 ---
 
 # Packages live at the module root
@@ -35,5 +34,5 @@ what they hold.
 
 - Import paths lose a level, and the public API is everything outside `internal/`.
 - A package that later becomes private moves under `internal/`; there is no generic bucket to hide in.
-- ADR 0002 is superseded. Its module path, its `backend/` alternative and its `core/` list no longer
-  describe this repo.
+- ADR 0002 is superseded, through [ADR 0009](0009-module-path-and-package-layout.md). Its module
+  path, its `backend/` alternative and its `core/` list no longer describe this repo.

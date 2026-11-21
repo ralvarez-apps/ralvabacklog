@@ -228,7 +228,7 @@ linters:
         - mcpserver.NewSchemaSet(
         - output.Render(
         - output.RenderOne(
-        - backlog.ListItems(
+        - backlog.List(
         - backlog.ListProjects(
         - backlog.Check(
         - backlog.Add(

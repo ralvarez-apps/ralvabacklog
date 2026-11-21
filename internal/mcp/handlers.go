@@ -94,12 +94,18 @@ func (h *handlers) writeTools() []tool {
 	}
 }
 
+// listProjectsOutput is what the tool returns. structuredContent has to be an
+// object, so the list travels under a key.
+type listProjectsOutput struct {
+	Projects []backlog.Project `json:"projects"`
+}
+
 func (h *handlers) listProjects(_ context.Context, _ json.RawMessage) (any, error) {
 	projects, err := backlog.ListProjects(h.root)
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}
-	return projects, nil
+	return listProjectsOutput{Projects: projects}, nil
 }
 
 type listItemsArgs struct {
@@ -110,12 +116,17 @@ type listItemsArgs struct {
 	Blocked    *bool              `json:"blocked"`
 }
 
+// listItemsOutput is what the tool returns: the same object rule as list_projects.
+type listItemsOutput struct {
+	Items []backlog.Item `json:"items"`
+}
+
 func (h *handlers) listItems(ctx context.Context, raw json.RawMessage) (any, error) {
 	var a listItemsArgs
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
-	items, err := h.reader.ListItems(ctx, h.root, backlog.Filter{
+	items, err := h.reader.List(ctx, h.root, backlog.Filter{
 		States:     a.States,
 		Priorities: a.Priorities,
 		Section:    a.Section,
@@ -129,7 +140,7 @@ func (h *handlers) listItems(ctx context.Context, raw json.RawMessage) (any, err
 	for i := range items {
 		out = append(out, outputItem(items[i]))
 	}
-	return out, nil
+	return listItemsOutput{Items: out}, nil
 }
 
 type refArgs struct {
@@ -141,18 +152,24 @@ func (h *handlers) getItem(ctx context.Context, raw json.RawMessage) (any, error
 	if err != nil {
 		return nil, err
 	}
-	it, err := h.reader.GetItem(ctx, h.root, ref)
+	it, err := h.reader.Get(ctx, h.root, ref)
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}
 	return outputItem(it), nil
 }
 
+// checkOutput is the record the check tool returns.
+type checkOutput struct {
+	OK   bool   `json:"ok"`
+	Root string `json:"root"`
+}
+
 func (h *handlers) check(_ context.Context, _ json.RawMessage) (any, error) {
 	if err := backlog.Check(h.root); err != nil {
 		return nil, backlog.Classify(err)
 	}
-	return map[string]any{"ok": true, "root": h.root}, nil
+	return checkOutput{OK: true, Root: h.root}, nil
 }
 
 type addItemArgs struct {

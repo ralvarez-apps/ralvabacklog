@@ -19,7 +19,7 @@ import (
 
 // Reader reads items and remembers the git dates of a checkout between calls,
 // keyed by HEAD. A long-lived process (the MCP server) keeps one; a CLI
-// invocation calls ListItems or GetItem directly.
+// invocation calls List or Get directly.
 type Reader struct {
 	cache gitdates.Cache
 }
@@ -27,13 +27,13 @@ type Reader struct {
 // NewReader returns a Reader with an empty date cache.
 func NewReader() *Reader { return &Reader{} }
 
-// ListItems is ListItems with the dates served from the reader's cache.
-func (r *Reader) ListItems(ctx context.Context, root string, f Filter) ([]Item, error) {
+// List is List with the dates served from the reader's cache.
+func (r *Reader) List(ctx context.Context, root string, f Filter) ([]Item, error) {
 	return listItems(ctx, root, f, r.dates)
 }
 
-// GetItem is GetItem with the dates served from the reader's cache.
-func (r *Reader) GetItem(ctx context.Context, root string, ref Ref) (Item, error) {
+// Get is Get with the dates served from the reader's cache.
+func (r *Reader) Get(ctx context.Context, root string, ref Ref) (Item, error) {
 	return getItem(ctx, root, ref, r.dates)
 }
 
@@ -56,8 +56,8 @@ func ListProjects(root string) ([]Project, error) {
 	return []Project{proj}, nil
 }
 
-// ListItems returns the items in root that match f, ordered by state, then id.
-func ListItems(ctx context.Context, root string, f Filter) ([]Item, error) {
+// List returns the items in root that match f, ordered by state, then id.
+func List(ctx context.Context, root string, f Filter) ([]Item, error) {
 	return listItems(ctx, root, f, datesOf)
 }
 
@@ -92,8 +92,8 @@ func listItems(ctx context.Context, root string, f Filter, source dateSource) ([
 	return items, nil
 }
 
-// GetItem returns an item by reference.
-func GetItem(ctx context.Context, root string, ref Ref) (Item, error) {
+// Get returns an item by reference.
+func Get(ctx context.Context, root string, ref Ref) (Item, error) {
 	return getItem(ctx, root, ref, datesOf)
 }
 

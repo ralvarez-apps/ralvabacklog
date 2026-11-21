@@ -1,9 +1,9 @@
 ---
 adr: 2
 status: superseded
+superseded_by: 9
 date: 2026-11-01
 project: ralvadocket
-superseded_by: 10
 ---
 
 # A single Go module at the root, with an importable `core/`

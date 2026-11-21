@@ -22,13 +22,6 @@ const (
 	StateArchive State = "archive"
 )
 
-// Project is the identity of a repo with a backlog (docs/backlog/project.md).
-type Project struct {
-	Slug     string   `json:"slug"`
-	Name     string   `json:"name"`
-	Sections []string `json:"sections"`
-}
-
 // Item is a <id>-<slug>.md file. Derived fields are computed, not stored.
 type Item struct {
 	ID         string   `json:"id"`
@@ -56,7 +49,7 @@ type Ref struct {
 	ID      string
 }
 
-// Filter narrows ListItems. Empty fields do not filter.
+// Filter narrows List. Empty fields do not filter.
 type Filter struct {
 	States     []State
 	Priorities []Priority
