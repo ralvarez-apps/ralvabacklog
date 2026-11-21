@@ -12,10 +12,11 @@ package config
 import (
 	"errors"
 	"fmt"
-	libconfig "go.ralva.dev/lib/config"
 	"path/filepath"
 	"strings"
 	"time"
+
+	libconfig "go.ralva.dev/lib/config"
 
 	"github.com/spf13/pflag"
 
@@ -174,6 +175,3 @@ func resolvePath(raw string) (string, error) {
 
 // dirs is where rdk.toml is looked for: the XDG per-user config directory,
 // which the house default search path (/etc) does not cover.
-func dirs() []string {
-	return libconfig.AppConfigDirs(service)
-}
