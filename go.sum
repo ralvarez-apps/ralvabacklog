@@ -67,6 +67,8 @@ github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f h1:Y/CXytFA4m6
 github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f/go.mod h1:vw97MGsxSvLiUE2X8qFplwetxpGLQrlU1Q9AUEIzCaM=
 github.com/fatih/structtag v1.2.0 h1:/OdNE99OxoI/PqaW/SuSK9uxxT3f/tcSZgon/ssNSx4=
 github.com/fatih/structtag v1.2.0/go.mod h1:mBJUNpUnHmRKrKlQQlmCrh5PuhftFbNv8Ys4/aAZl94=
+github.com/frankban/quicktest v1.14.6 h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=
+github.com/frankban/quicktest v1.14.6/go.mod h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0=
 github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx59Ho=
 github.com/fsnotify/fsnotify v1.10.1/go.mod h1:TLheqan6HD6GBK6PrDWyDPBaEV8LspOxvPSjC+bVfgo=
 github.com/gliderlabs/ssh v0.3.8 h1:a4YXD1V7xMF9g5nTkdfnja3Sxy1PVDCj1Zg4Wb8vY6c=
@@ -231,8 +233,8 @@ go.ralva.dev/lib/resilience v0.5.0 h1:WVhDv63El2W6QCnH1m6FWryuWL+a1POqG8XnBpONb9
 go.ralva.dev/lib/resilience v0.5.0/go.mod h1:QBP2if4xaUKXz6wk5qmsZfi8fpG83OHoacvYDUfV09Q=
 go.ralva.dev/lib/term v0.70.2 h1:MB4G+npk6aV9jASwgAi696aaMrnSipD8Efy7ZX7mKCA=
 go.ralva.dev/lib/term v0.70.2/go.mod h1:MZTStkFWqt/Oo8dCcaLS2lPPFk5Do4jnTy4PJM7Zel8=
-go.ralva.dev/ralvadocket/client v0.0.0-20261121172607-20a5940f8077 h1:hk2UHKYZuXhAI2f7E9IBNk6k16iB6+AXVmyXYrhlv7I=
-go.ralva.dev/ralvadocket/client v0.0.0-20261121172607-20a5940f8077/go.mod h1:n2ouZ0BjBcEn+cMDqd10KYEDdYl31dAurvJlDrRqMhI=
+go.ralva.dev/lib/term v0.73.0 h1:aGSXlfvPR1vg9pS5D5I9dCeIe3vU2u6DBfUSvG0eBnA=
+go.ralva.dev/lib/term v0.73.0/go.mod h1:MZTStkFWqt/Oo8dCcaLS2lPPFk5Do4jnTy4PJM7Zel8=
 go.ralva.dev/ralvadocket/client v0.1.0 h1:PbQJON+I5o4d3r3zZU3fv6CafavVHWOB3FivNdUjrTA=
 go.ralva.dev/ralvadocket/client v0.1.0/go.mod h1:n2ouZ0BjBcEn+cMDqd10KYEDdYl31dAurvJlDrRqMhI=
 go.uber.org/atomic v1.6.0/go.mod h1:sABNBOSYdrvTF6hTgEIbc7YasKWGhgEQZyfxyTvoXHQ=

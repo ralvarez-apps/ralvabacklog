@@ -121,7 +121,7 @@ func TestVersionFlag(t *testing.T) {
 	if code != exitOK {
 		t.Fatalf("--version exit = %d, stderr = %s", code, errOut)
 	}
-	const prefix = "rdk version "
+	const prefix = "rdk "
 	if !strings.HasPrefix(out, prefix) || strings.TrimSpace(out) == strings.TrimSpace(prefix) {
 		t.Fatalf("--version output = %q", out)
 	}

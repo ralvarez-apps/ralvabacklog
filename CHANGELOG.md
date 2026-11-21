@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Adopt `go.ralva.dev/lib/term/cli`'s root scaffold: `rdk` builds its tree with `cli.NewRoot` and exits
+  through `cli.Run`, passing `backlog.Classify` as the classifier, so the local exit-code switch and
+  `buildVersion` are gone. `rdk --version` now prints `rdk <version> (commit ..., built ..., go...)`
+  instead of `rdk version <version>`.
 
 - Move `rdk`, `core/backlog`, `core/gitdates`, `contracts/yaml`, `contracts/mcp`, `transport/mcp` and ADRs 0001, 0003 and 0007 here from `ralvadocket`, with their history.
 - Rename the module to `github.com/ralvarez-apps/autobacklog` and the schema `$id` URIs to `ralvarez.dev/autobacklog`.
@@ -36,4 +40,11 @@
 - Classify a portal failure with `portal.Classify`: the reason the server attaches maps to the house error
   kinds, so `rdk push` reports the same exit codes as every other command without a gRPC switch of its own.
 - Say in `AGENTS.md` that mockups and the web belong to `ralvadocket`: this repo owns the file adapter, not a screen.
+- Add `rdk push --dry-run` and `--watch`: a dry run builds each snapshot without dialing and compares it
+  with the fingerprint of this machine's last successful push (`$XDG_STATE_HOME/rdk/push`; `unknown` before
+  the first), and watch re-pushes a changed backlog or git ref after `--debounce` (default `500ms`).
+- Ship a systemd user service and timer in `contrib/systemd/` and the guide
+  `docs/guides/systemd.md`: periodic `rdk push`, the registry pinned with `CONFIG_FILE_rdk`, and the token
+  staged with `LoadCredential` through `RDK_PORTAL_TOKEN_FILE`, never in the unit or the process
+  environment.
 - Correct the README: `rdk push` waits on the portal's snapshot endpoint (`ralvadocket#capbpx`), not on the generated client, which only replaces `portal.Item` later (ADR 0011).

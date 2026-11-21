@@ -4,28 +4,25 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"os"
-	"runtime/debug"
-	"strings"
 
 	"github.com/spf13/cobra"
-	"go.ralva.dev/lib/errkind"
 	"go.ralva.dev/lib/term/cli"
 
 	"go.ralva.dev/autobacklog/backlog"
 )
 
-// Exit codes. Scripts can branch on them; the message goes to stderr.
+// Exit codes. Scripts can branch on them; the message goes to stderr. The
+// values are the shared table in term/cli, so a change lands in one place.
 const (
-	exitOK          = 0
-	exitInternal    = 1 // unexpected failure
-	exitUsage       = 2 // bad flags or arguments
-	exitInvalid     = 3 // the backlog data fails validation
-	exitNotFound    = 4 // root or item missing
-	exitConflict    = 5 // invalid transition, duplicate id, or a non-empty migration target
-	exitUnavailable = 6 // lock held, or the commit could not be made
+	exitOK          = cli.ExitOK
+	exitInternal    = cli.ExitError
+	exitUsage       = cli.ExitUsage
+	exitInvalid     = cli.ExitInvalid
+	exitNotFound    = cli.ExitNotFound
+	exitConflict    = cli.ExitConflict
+	exitUnavailable = cli.ExitUnavailable
 )
 
 const (
@@ -35,8 +32,6 @@ const (
 	// mcpCommandName is the subcommand that serves MCP and the one install
 	// registers in a client's config.
 	mcpCommandName = "mcp"
-	// shortRevision is how many characters of the VCS revision --version shows.
-	shortRevision = 7
 )
 
 // usageError marks a bad invocation, so the exit code is 2 and not a data error.
@@ -45,106 +40,39 @@ type usageError struct{ err error }
 func (e usageError) Error() string { return e.err.Error() }
 func (e usageError) Unwrap() error { return e.err }
 
+// ExitCode is the shared usage code, read by term/cli.
+func (e usageError) ExitCode() int { return exitUsage }
+
 // commitError marks a --commit that could not be made. The file changes are already on disk.
 type commitError struct{ err error }
 
 func (e commitError) Error() string { return "commit: " + e.err.Error() }
 func (e commitError) Unwrap() error { return e.err }
 
+// ExitCode marks the failure as a dependency that could not answer, read by
+// term/cli.
+func (e commitError) ExitCode() int { return exitUnavailable }
+
 // run executes the CLI and returns the process exit code.
 func run(args []string, stdout, stderr io.Writer) int {
-	return runWith(asDialer(dialPortal), args, stdout, stderr)
+	return runWithDeps(deps{dial: asDialer(dialPortal), watch: defaultWatch}, args, stdout, stderr)
 }
 
-// runWith executes the CLI with the given transport, which is how a test answers
-// without a server.
-func runWith(dial dialer, args []string, stdout, stderr io.Writer) int {
-	root := newRootCmdWith(dial)
-	root.SetArgs(args)
-	root.SetOut(stdout)
-	root.SetErr(stderr)
-	if err := root.Execute(); err != nil {
-		fmt.Fprintln(stderr, "rdk:", err)
-		//nolint:errcheck // AsType returns the match and the boolean; the boolean is the check.
-		if _, ok := errors.AsType[usageError](err); ok {
-			fmt.Fprintln(stderr, "Run 'rdk --help' for usage.")
-		}
-		return exitCode(err)
-	}
-	return exitOK
-}
-
-// exitCode maps an error to its exit code.
-func exitCode(err error) int {
-	//nolint:errcheck // AsType returns the match and the boolean; the boolean is the check.
-	if _, ok := errors.AsType[usageError](err); ok {
-		return exitUsage
-	}
-	//nolint:errcheck // AsType returns the match and the boolean; the boolean is the check.
-	if _, ok := errors.AsType[commitError](err); ok {
-		return exitUnavailable
-	}
-	kind, ok := errkind.KindOf(backlog.Classify(err))
-	if !ok {
-		return exitInternal
-	}
-	switch kind {
-	case errkind.KindInvalid:
-		return exitInvalid
-	case errkind.KindNotFound:
-		return exitNotFound
-	case errkind.KindConflict, errkind.KindPrecondition:
-		return exitConflict
-	case errkind.KindUnavailable, errkind.KindUnauthenticated, errkind.KindForbidden:
-		return exitUnavailable
-	default:
-		return exitInternal
-	}
-}
-
-// buildVersion reports the module version and the VCS revision that
-// debug.ReadBuildInfo records. A build from a checkout says "(devel)" and may
-// carry a revision; a binary installed from a version tag carries the tag and no
-// revision.
-func buildVersion() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "(devel)"
-	}
-	version := strings.TrimSuffix(info.Main.Version, "+dirty")
-	if version == "" {
-		version = "(devel)"
-	}
-	if revision := vcsRevision(info); revision != "" {
-		return version + " (" + revision + ")"
-	}
-	return version
-}
-
-// vcsRevision returns the short revision, marked as dirty when the work tree had
-// uncommitted changes at build time.
-func vcsRevision(info *debug.BuildInfo) string {
-	var revision string
-	var dirty bool
-	for _, setting := range info.Settings {
-		switch setting.Key {
-		case "vcs.revision":
-			revision = setting.Value
-		case "vcs.modified":
-			dirty = setting.Value == "true"
-		}
-	}
-	if len(revision) > shortRevision {
-		revision = revision[:shortRevision]
-	}
-	if dirty {
-		revision += "-dirty"
-	}
-	return revision
+// runWithDeps executes the CLI with every seam a test replaces.
+func runWithDeps(d deps, args []string, stdout, stderr io.Writer) int {
+	root := newRootCmd(d)
+	return cli.Run(root, args, stdout, stderr, cli.WithClassifier(backlog.Classify))
 }
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// deps are the seams a test replaces: the portal transport and the filesystem
+// watcher.
+type deps struct {
+	dial  dialer
+	watch watchFactory
 }
 
 // app holds the flags shared by every command and the dependencies a test
@@ -153,29 +81,26 @@ type app struct {
 	root    string
 	printer *cli.Printer
 	dial    dialer
+	watch   watchFactory
 }
 
-// newRootCmdWith builds the command tree with the given transport, which is how
-// a test answers a push without a server.
-func newRootCmdWith(dial dialer) *cobra.Command {
-	a := &app{printer: cli.NewPrinter(cli.OutputConfig{Persistent: true}), dial: dial}
+// newRootCmd builds the command tree with the given seams.
+func newRootCmd(d deps) *cobra.Command {
+	a := &app{printer: cli.NewPrinter(cli.OutputConfig{Persistent: true}), dial: d.dial, watch: d.watch}
 	envRoot := os.Getenv("RDK_ROOT")
 	if envRoot == "" {
 		envRoot = defaultRoot
 	}
-	root := &cobra.Command{
-		Use:           commandName,
-		Short:         "Manage the per-item markdown backlog of a repo",
-		Version:       buildVersion(),
-		SilenceUsage:  true,
-		SilenceErrors: true,
-		Args:          usageArgs(cobra.NoArgs),
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return usageError{err: errors.New("a subcommand is required")}
-		},
+	root := cli.NewRoot(cli.RootConfig{
+		Use:     commandName,
+		Short:   "Manage the per-item markdown backlog of a repo",
+		Version: true,
+	})
+	root.Args = usageArgs(cobra.NoArgs)
+	root.RunE = func(_ *cobra.Command, _ []string) error {
+		return usageError{err: errors.New("a subcommand is required")}
 	}
 	root.PersistentFlags().StringVar(&a.root, "root", envRoot, "backlog root (env RDK_ROOT)")
-	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err: err} })
 	a.printer.AddFlag(root)
 
 	root.AddCommand(
