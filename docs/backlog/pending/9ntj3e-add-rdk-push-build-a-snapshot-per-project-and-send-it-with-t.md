@@ -7,6 +7,9 @@ topics:
     - backlog
 blocked_by:
     - gn26hj
+related:
+    - ralvadocket#capbpx
+    - ralvadocket#zfq9pn
 ---
 Uses ralvadocket's `client/` and the `PUT snapshot` endpoint. Idempotent: pushing twice changes nothing. Adds `head_commit` and `indexed_at`. Auth is a service-account token from an environment variable, never from a file in the repo.
 
