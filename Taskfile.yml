@@ -64,6 +64,7 @@ tasks:
     desc: Same as the CI job (see docs/guides/ci-local.md)
     cmds:
       - task: fmt:check
+      - task: paths:check
       - task: vet
       - task: lint
       - task: lint:fmt
