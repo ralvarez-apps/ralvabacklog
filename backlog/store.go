@@ -77,8 +77,8 @@ func readProject(root string) (Project, error) {
 	if err != nil {
 		return Project{}, fmt.Errorf("%w: %s: %w", ErrInvalidFrontmatter, projectFile, err)
 	}
-	var pf projectFrontmatter
-	if err := decodeStrict(src, &pf); err != nil {
+	pf, err := decodeProject(src)
+	if err != nil {
 		return Project{}, fmt.Errorf("%w: %s: %w", ErrInvalidFrontmatter, projectFile, err)
 	}
 	if err := pf.validate(); err != nil {

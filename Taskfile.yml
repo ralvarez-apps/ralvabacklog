@@ -60,6 +60,30 @@ tasks:
     cmds:
       - go run ./cmd/rdk check --root docs/backlog
 
+  mcp:generate:
+    desc: Regenerate the MCP tool argument and output models
+    cmds:
+      - go run github.com/atombender/go-jsonschema@latest -p mcpschemas -o internal/mcp/gen/types.gen.go --only-models --disable-omitzero --capitalization ID --struct-name-from-title --tags json contracts/schema/mcp/*_arguments.json contracts/schema/mcp/*_output.json
+
+  mcp:check:
+    desc: Fail if internal/mcp/gen/types.gen.go is stale
+    cmds:
+      - task: mcp:generate
+      - cmd: git diff --exit-code -- internal/mcp/gen/types.gen.go
+        msg: "MCP models are stale -- run `task mcp:generate` and commit"
+
+  contracts:generate:
+    desc: Regenerate the backlog schema models from contracts/yaml
+    cmds:
+      - python3 scripts/gen_contract_models.py
+
+  contracts:check:
+    desc: Fail if internal/gen/backlog/models.gen.go is stale
+    cmds:
+      - task: contracts:generate
+      - cmd: git diff --exit-code -- internal/gen/backlog/models.gen.go
+        msg: "contract models are stale -- run `task contracts:generate` and commit"
+
   ci:
     desc: Same as the CI job (see docs/guides/ci-local.md)
     cmds:
@@ -72,3 +96,5 @@ tasks:
       - task: test
       - task: docs:lint
       - task: backlog:check
+      - task: mcp:check
+      - task: contracts:check

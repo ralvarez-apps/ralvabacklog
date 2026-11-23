@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	backlogschema "go.ralva.dev/autobacklog/internal/gen/backlog"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -32,6 +34,18 @@ type projectFrontmatter struct {
 	Slug     string   `yaml:"slug"`
 	Name     string   `yaml:"name"`
 	Sections []string `yaml:"sections"`
+}
+
+// decodeProject reads project.md through the generated contract model, then
+// converts to the library's local frontmatter type.
+func decodeProject(src string) (projectFrontmatter, error) {
+	var generated backlogschema.Project
+	if err := decodeStrict(src, &generated); err != nil {
+		return projectFrontmatter{}, err
+	}
+	return projectFrontmatter{
+		Slug: generated.Slug, Name: generated.Name, Sections: generated.Sections,
+	}, nil
 }
 
 // splitFrontmatter separates a document into its YAML frontmatter and its body.

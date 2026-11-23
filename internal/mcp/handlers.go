@@ -10,6 +10,7 @@ import (
 	"go.ralva.dev/lib/mcpserver"
 
 	"go.ralva.dev/autobacklog/backlog"
+	mcpschemas "go.ralva.dev/autobacklog/internal/mcp/gen"
 )
 
 // handlers drive backlog for each tool. Every handler returns its library
@@ -94,57 +95,42 @@ func (h *handlers) writeTools() []tool {
 	}
 }
 
-// listProjectsOutput is what the tool returns. structuredContent has to be an
-// object, so the list travels under a key.
-type listProjectsOutput struct {
-	Projects []backlog.Project `json:"projects"`
-}
-
 func (h *handlers) listProjects(_ context.Context, _ json.RawMessage) (any, error) {
 	projects, err := backlog.ListProjects(h.root)
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}
-	return listProjectsOutput{Projects: projects}, nil
-}
-
-type listItemsArgs struct {
-	States     []backlog.State    `json:"states"`
-	Priorities []backlog.Priority `json:"priorities"`
-	Section    string             `json:"section"`
-	Topic      string             `json:"topic"`
-	Blocked    *bool              `json:"blocked"`
-}
-
-// listItemsOutput is what the tool returns: the same object rule as list_projects.
-type listItemsOutput struct {
-	Items []backlog.Item `json:"items"`
+	out := mcpschemas.ListProjectsOutput{
+		Projects: make([]mcpschemas.ListProjectsOutputProjectsElem, 0, len(projects)),
+	}
+	for _, p := range projects {
+		out.Projects = append(out.Projects, mcpschemas.ListProjectsOutputProjectsElem{
+			Slug: p.Slug, Name: p.Name, Sections: p.Sections,
+		})
+	}
+	return out, nil
 }
 
 func (h *handlers) listItems(ctx context.Context, raw json.RawMessage) (any, error) {
-	var a listItemsArgs
+	var a mcpschemas.ListItemsArguments
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
 	items, err := h.reader.List(ctx, h.root, backlog.Filter{
-		States:     a.States,
-		Priorities: a.Priorities,
-		Section:    a.Section,
-		Topic:      a.Topic,
+		States:     states(a.States),
+		Priorities: priorities(a.Priorities),
+		Section:    derefString(a.Section),
+		Topic:      derefString(a.Topic),
 		Blocked:    a.Blocked,
 	})
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}
-	out := make([]backlog.Item, 0, len(items))
+	out := make([]mcpschemas.ListItemsOutputItemsElem, 0, len(items))
 	for i := range items {
-		out = append(out, outputItem(items[i]))
+		out = append(out, listOutputItem(items[i]))
 	}
-	return listItemsOutput{Items: out}, nil
-}
-
-type refArgs struct {
-	Ref string `json:"ref"`
+	return mcpschemas.ListItemsOutput{Items: out}, nil
 }
 
 func (h *handlers) getItem(ctx context.Context, raw json.RawMessage) (any, error) {
@@ -159,31 +145,15 @@ func (h *handlers) getItem(ctx context.Context, raw json.RawMessage) (any, error
 	return outputItem(it), nil
 }
 
-// checkOutput is the record the check tool returns.
-type checkOutput struct {
-	OK   bool   `json:"ok"`
-	Root string `json:"root"`
-}
-
 func (h *handlers) check(_ context.Context, _ json.RawMessage) (any, error) {
 	if err := backlog.Check(h.root); err != nil {
 		return nil, backlog.Classify(err)
 	}
-	return checkOutput{OK: true, Root: h.root}, nil
-}
-
-type addItemArgs struct {
-	Title     string   `json:"title"`
-	Priority  string   `json:"priority"`
-	Section   string   `json:"section"`
-	Topics    []string `json:"topics"`
-	BlockedBy []string `json:"blocked_by"`
-	Related   []string `json:"related"`
-	Body      string   `json:"body"`
+	return mcpschemas.CheckOutput{Ok: true, Root: h.root}, nil
 }
 
 func (h *handlers) addItem(_ context.Context, raw json.RawMessage) (any, error) {
-	var a addItemArgs
+	var a mcpschemas.AddItemArguments
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
@@ -195,7 +165,7 @@ func (h *handlers) addItem(_ context.Context, raw json.RawMessage) (any, error) 
 		Title:     a.Title,
 		Priority:  priority,
 		Section:   a.Section,
-		Body:      a.Body,
+		Body:      derefString(a.Body),
 		Topics:    a.Topics,
 		BlockedBy: a.BlockedBy,
 		Related:   a.Related,
@@ -260,7 +230,7 @@ func (h *handlers) set(_ context.Context, raw json.RawMessage) (any, error) {
 
 // refFrom decodes the ref argument of a tool and parses it.
 func refFrom(raw json.RawMessage) (backlog.Ref, error) {
-	var a refArgs
+	var a mcpschemas.GetItemArguments
 	if err := decode(raw, &a); err != nil {
 		return backlog.Ref{}, err
 	}
@@ -303,17 +273,95 @@ func invalid(pointer, message string) error {
 	}})
 }
 
-// outputItem gives every list field a non-nil value, so the output matches its schema
-// (an array, never null).
-func outputItem(it backlog.Item) backlog.Item {
-	if it.Topics == nil {
-		it.Topics = []string{}
+// outputItem converts a library item to the generated single-item output model.
+// Every list field is non-nil, so the output matches its schema.
+func outputItem(it backlog.Item) mcpschemas.GetItemOutputJson {
+	out := mcpschemas.GetItemOutputJson{
+		ID:        it.ID,
+		Project:   it.Project,
+		Title:     it.Title,
+		Priority:  mcpschemas.GetItemOutputJsonPriority(it.Priority),
+		Section:   it.Section,
+		State:     mcpschemas.GetItemOutputJsonState(it.State),
+		Path:      it.Path,
+		Topics:    nonNil(it.Topics),
+		BlockedBy: nonNil(it.BlockedBy),
+		Related:   nonNil(it.Related),
+		Body:      it.Body,
+		Blocked:   it.Blocked,
 	}
-	if it.BlockedBy == nil {
-		it.BlockedBy = []string{}
+	if it.Resolution != "" {
+		resolution := mcpschemas.GetItemOutputJsonResolution(it.Resolution)
+		out.Resolution = &resolution
 	}
-	if it.Related == nil {
-		it.Related = []string{}
+	if !it.CreatedAt.IsZero() {
+		created := it.CreatedAt.UTC()
+		out.CreatedAt = &created
 	}
-	return it
+	if !it.DoneAt.IsZero() {
+		done := it.DoneAt.UTC()
+		out.DoneAt = &done
+	}
+	return out
+}
+
+// listOutputItem is outputItem for the list wrapper's element type.
+func listOutputItem(it backlog.Item) mcpschemas.ListItemsOutputItemsElem {
+	out := mcpschemas.ListItemsOutputItemsElem{
+		ID:        it.ID,
+		Project:   it.Project,
+		Title:     it.Title,
+		Priority:  mcpschemas.ListItemsOutputItemsElemPriority(it.Priority),
+		Section:   it.Section,
+		State:     mcpschemas.ListItemsOutputItemsElemState(it.State),
+		Path:      it.Path,
+		Topics:    nonNil(it.Topics),
+		BlockedBy: nonNil(it.BlockedBy),
+		Related:   nonNil(it.Related),
+		Body:      it.Body,
+		Blocked:   it.Blocked,
+	}
+	if it.Resolution != "" {
+		resolution := mcpschemas.ListItemsOutputItemsElemResolution(it.Resolution)
+		out.Resolution = &resolution
+	}
+	if !it.CreatedAt.IsZero() {
+		created := it.CreatedAt.UTC()
+		out.CreatedAt = &created
+	}
+	if !it.DoneAt.IsZero() {
+		done := it.DoneAt.UTC()
+		out.DoneAt = &done
+	}
+	return out
+}
+
+func states(in []mcpschemas.ListItemsArgumentsStatesElem) []backlog.State {
+	out := make([]backlog.State, 0, len(in))
+	for _, s := range in {
+		out = append(out, backlog.State(s))
+	}
+	return out
+}
+
+func priorities(in []mcpschemas.ListItemsArgumentsPrioritiesElem) []backlog.Priority {
+	out := make([]backlog.Priority, 0, len(in))
+	for _, p := range in {
+		out = append(out, backlog.Priority(p))
+	}
+	return out
+}
+
+func derefString(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }

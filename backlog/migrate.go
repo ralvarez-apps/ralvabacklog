@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	backlogschema "go.ralva.dev/autobacklog/internal/gen/backlog"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -299,7 +301,9 @@ func sectionOf(mi MigrationItem) string {
 }
 
 func writeProject(root string, pf projectFrontmatter) error {
-	out, err := yaml.Marshal(pf)
+	out, err := yaml.Marshal(backlogschema.Project{
+		Slug: pf.Slug, Name: pf.Name, Sections: pf.Sections,
+	})
 	if err != nil {
 		return err
 	}
