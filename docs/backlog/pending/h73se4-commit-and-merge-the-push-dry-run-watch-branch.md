@@ -21,3 +21,5 @@ the branch is deleted. `vvthx3` only runs after this.
 **2026-11-23:** the co-located `gen/` migration is committed on this branch too: `0b50629` (`feat(mcp): use generated contract models`) and `215300a` (`docs(backlog): track the unpinned contract generator`). The branch is pushed and still fast-forwards `main`; the merge and branch deletion remain open.
 
 **2026-11-23: branch merged and deleted.** `feat/push-dry-run-watch` fast-forwarded `main` to `44d9692`, and the branch was deleted locally and on the remote. The uncommitted push work was stashed before the switch and restored onto `main`; it still needs the `feat` and `chore(backlog)` commits this item describes.
+
+**2026-11-23 (later):** `main` is now at `72a4226` and the branch no longer exists locally or on the remote. The uncommitted push work is still on `main`; this item stays open until it is split into the `feat` and `chore(backlog)` commits and `task ci` passes.
