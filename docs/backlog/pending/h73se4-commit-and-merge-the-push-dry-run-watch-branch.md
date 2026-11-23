@@ -1,0 +1,21 @@
+---
+title: Commit and merge the push dry-run/watch branch
+priority: p2
+section: autobacklog
+topics:
+    - repo
+    - hygiene
+    - push
+---
+`mcpxzb`, `mwwmz8`, the `v7mrcx` units and the `5mheee` decision are done in the working tree of
+`feat/push-dry-run-watch` (off `main` at 593bbdd), and nothing is committed. The branch also carries the
+backlog renames for `m0aj00`, `mcpxzb`, `mwwmz8` and the new `5mheee` item.
+
+`task ci` is green on the working tree: 0 lint issues, tests and `-race` clean, docs 50/0 errors, backlog
+ok. The branch is not pushed and `main` has not moved.
+
+Done when the work is committed (a `feat` for the push flags and store, a `chore(backlog)` for the item
+moves), `task ci` passes on the commits, the branch is merged to `main` (a fast-forward is expected), and
+the branch is deleted. `vvthx3` only runs after this.
+
+**2026-11-23:** the co-located `gen/` migration is committed on this branch too: `0b50629` (`feat(mcp): use generated contract models`) and `215300a` (`docs(backlog): track the unpinned contract generator`). The branch is pushed and still fast-forwards `main`; the merge and branch deletion remain open.
