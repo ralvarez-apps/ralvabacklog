@@ -60,7 +60,7 @@ tasks:
     cmds:
       - go run ./cmd/rdk check --root docs/backlog
 
-  mcp:generate:
+  mcp:gen:
     desc: Regenerate the MCP tool argument and output models
     cmds:
       - go run github.com/atombender/go-jsonschema@latest -p mcpschemas -o internal/mcp/gen/types.gen.go --only-models --disable-omitzero --capitalization ID --struct-name-from-title --tags json contracts/schema/mcp/*_arguments.json contracts/schema/mcp/*_output.json
@@ -68,11 +68,11 @@ tasks:
   mcp:check:
     desc: Fail if internal/mcp/gen/types.gen.go is stale
     cmds:
-      - task: mcp:generate
+      - task: mcp:gen
       - cmd: git diff --exit-code -- internal/mcp/gen/types.gen.go
-        msg: "MCP models are stale -- run `task mcp:generate` and commit"
+        msg: "MCP models are stale -- run `task mcp:gen` and commit"
 
-  contracts:generate:
+  contracts:gen:
     desc: Regenerate the backlog schema models from contracts/yaml
     cmds:
       - python3 scripts/gen_contract_models.py
@@ -80,9 +80,9 @@ tasks:
   contracts:check:
     desc: Fail if internal/gen/backlog/models.gen.go is stale
     cmds:
-      - task: contracts:generate
+      - task: contracts:gen
       - cmd: git diff --exit-code -- internal/gen/backlog/models.gen.go
-        msg: "contract models are stale -- run `task contracts:generate` and commit"
+        msg: "contract models are stale -- run `task contracts:gen` and commit"
 
   ci:
     desc: Same as the CI job (see docs/guides/ci-local.md)
@@ -98,3 +98,12 @@ tasks:
       - task: backlog:check
       - task: mcp:check
       - task: contracts:check
+
+  # Deprecated aliases, kept one cycle (TASKFILE.md §7); delete in the next sweep.
+  mcp:generate:
+    desc: "Deprecated - use mcp:gen"
+    cmds: [{task: mcp:gen}]
+
+  contracts:generate:
+    desc: "Deprecated - use contracts:gen"
+    cmds: [{task: contracts:gen}]
