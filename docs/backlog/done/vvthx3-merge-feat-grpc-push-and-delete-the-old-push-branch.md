@@ -5,6 +5,8 @@ section: autobacklog
 topics:
     - repo
     - hygiene
+related:
+    - autobacklog#h73se4
 ---
 The push work is on `feat/grpc-push`; the client is tagged
 `go.ralva.dev/ralvadocket/client v0.1.0`, the temporary `replace` is gone, and the tests and lint
@@ -20,3 +22,7 @@ Origin: the gRPC push session, 2026-11-21.
 The client is required at `v0.1.0` with no `replace`, and the parent `go.work` is gone. What remains is the
 owner's push of `main`, then deleting the merged `feat/rdk-push` branch and the `../autobacklog.wt/push`
 worktree. The title above still names the deleted branch.
+
+**2026-11-30: done.** `git ls-remote origin main` matches the local `main` at `2fae9dc`, so the push
+happened; `feat/rdk-push`, `feat/grpc-push` and `../autobacklog.wt/push` are all gone, and
+`git worktree list` shows only this checkout.

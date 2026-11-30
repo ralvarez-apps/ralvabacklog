@@ -23,3 +23,12 @@ the branch is deleted. `vvthx3` only runs after this.
 **2026-11-23: branch merged and deleted.** `feat/push-dry-run-watch` fast-forwarded `main` to `44d9692`, and the branch was deleted locally and on the remote. The uncommitted push work was stashed before the switch and restored onto `main`; it still needs the `feat` and `chore(backlog)` commits this item describes.
 
 **2026-11-23 (later):** `main` is now at `72a4226` and the branch no longer exists locally or on the remote. The uncommitted push work is still on `main`; this item stays open until it is split into the `feat` and `chore(backlog)` commits and `task ci` passes.
+
+**2026-11-30: done.** The work is committed on `feat/push-watch` off `main` at `2fae9dc`:
+`fe38b0b` (`feat(rdk): add --dry-run and --watch to push`), `37f3293` (`feat(systemd): add the
+push timer units and guide`), `f18be52` (`chore(rsk): bump rest-api-architect to 1.2.4`) and
+`ec30059` (`fix(backlog): stop the lock test racing on timing`). `task ci` passes (0 lint issues,
+56 docs / 0 errors, backlog ok) and `go test -race ./...` is clean. `main` fast-forwards to the
+branch and the branch is deleted. Two gates needed a fix first: `watch.go` discarded fsnotify's
+error under `check-blank`, and the lock test wrote the timing globals while parallel tests read
+them.
