@@ -13,3 +13,10 @@ The Reports repo rules in ralvadocket describe the same work/personal split from
 Once ralvadocket's snapshot contract carries `visibility` (ralvadocket item `q389y5`, contract first), send it with every snapshot.
 
 Done when the config accepts the flag, the default follows it with a test per case (employer, other, explicit override), and the guide documents it.
+
+**2026-11-30: done in `3734aa9`.** `[[repos]]` takes `employer = true`;
+`internal/config` moves the default to `titles-only` for a marked repo and keeps `full` for the rest, and an
+explicit `visibility` wins. Tests cover the four cases at the loader (`TestEmployerDefaultsVisibility`) and
+the body never reaching the wire (`TestPushReadsTheRegistry`, employer stanza). `docs/guides/rdk.md`
+documents the flag and the precedence. Sending `visibility` in the snapshot still waits on ralvadocket
+`q389y5`.
