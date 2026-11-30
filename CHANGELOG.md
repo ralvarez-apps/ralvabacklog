@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 — 2026-11-30
+
+The first tagged release: `rdk` on `go.ralva.dev/autobacklog` with `rdk push` over gRPC, the `rdk.toml`
+registry, and the MCP server.
+
 - The config directory and path expansion come from `go.ralva.dev/lib/config`
   (`AppConfigDir`/`Expand`), so a `~` or `$VAR` in a repo path is resolved by the shared helper and an
   unset variable is still an error.
