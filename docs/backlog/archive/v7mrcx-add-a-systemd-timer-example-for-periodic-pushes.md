@@ -7,6 +7,7 @@ topics:
     - ops
 blocked_by:
     - 9ntj3e
+resolution: dropped
 ---
 On demand plus a timer, hooks later (Q30). Ship the unit files and a guide; the credentials come from `LoadCredential`, per secrets-architect.
 
@@ -34,3 +35,7 @@ needs a portal token, so it waits for the owner:
 
 Blocked in practice on `xzqdhp`: the `rdk` on `PATH` is a stale build whose `--version` exits 2, so fix
 that first or the unit may run the wrong binary.
+
+**2026-11-30: dropped.** The owner runs pushes by hand: a timer walks every repo in the registry and
+rebuilds each estate on every tick, which is real CPU and network on a laptop. The units and the guide
+stay in `contrib/systemd/` as an optional example, and both now say so; nothing is installed here.
