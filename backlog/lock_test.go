@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
+//nolint:paralleltest // it shortens the package's lock timing for its own run.
 func TestAcquireLockExcludesAndReleases(t *testing.T) {
-	t.Parallel()
 	prevTimeout, prevPoll := lockTimeout, lockPoll
 	t.Cleanup(func() { lockTimeout, lockPoll = prevTimeout, prevPoll })
 	lockTimeout, lockPoll = 60*time.Millisecond, 5*time.Millisecond
