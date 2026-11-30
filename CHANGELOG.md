@@ -46,8 +46,8 @@
 - Add `rdk push --dry-run` and `--watch`: a dry run builds each snapshot without dialing and compares it
   with the fingerprint of this machine's last successful push (`$XDG_STATE_HOME/rdk/push`; `unknown` before
   the first), and watch re-pushes a changed backlog or git ref after `--debounce` (default `500ms`).
-- Ship a systemd user service and timer in `contrib/systemd/` and the guide
+- Ship an optional systemd user service and timer in `contrib/systemd/` and the guide
   `docs/guides/systemd.md`: periodic `rdk push`, the registry pinned with `CONFIG_FILE_rdk`, and the token
   staged with `LoadCredential` through `RDK_PORTAL_TOKEN_FILE`, never in the unit or the process
-  environment.
+  environment. Pushing by hand stays the default; the guide says so and says what a tick costs.
 - Correct the README: `rdk push` waits on the portal's snapshot endpoint (`ralvadocket#capbpx`), not on the generated client, which only replaces `portal.Item` later (ADR 0011).

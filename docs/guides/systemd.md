@@ -7,6 +7,11 @@ related: [guides/rdk.md, adr/0013-rdk-reads-its-registry-from-rdk-toml.md]
 
 # Pushing on a timer with systemd
 
+This timer is optional. Pushing by hand is the default: a tick walks every repo
+in the registry and rebuilds each estate whether or not anything changed, which
+is real CPU and network on a laptop. Install it on a machine whose job is
+keeping the portal current, not on the one you are working on.
+
 `rdk push` is idempotent, so a timer is safe: a tick with nothing new reports
 `CHANGED no` and the portal stores nothing. The units in `contrib/systemd/` run
 it as a user service, once on install and every 15 minutes after.
