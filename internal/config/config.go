@@ -32,8 +32,13 @@ type Repo struct {
 	Path string `mapstructure:"path"`
 	// Root is the backlog root inside Path; empty means docs/backlog.
 	Root string `mapstructure:"root"`
-	// Visibility is full or titles-only; empty means full.
+	// Visibility is full or titles-only. Empty takes the employer default:
+	// titles-only for an employer repo, full otherwise.
 	Visibility portal.Visibility `mapstructure:"visibility"`
+	// Employer marks a repo whose content belongs to an employer. It changes no
+	// path and no root; it only moves the default visibility to titles-only, so
+	// the body stays on the laptop unless the file says otherwise.
+	Employer bool `mapstructure:"employer"`
 }
 
 // Config is the whole file. The zero value is not a valid configuration: Load
@@ -153,10 +158,20 @@ func (c *Config) normalize() error {
 		}
 		r.Path = path
 		if r.Visibility == "" {
-			r.Visibility = portal.VisibilityFull
+			r.Visibility = r.defaultVisibility()
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// defaultVisibility is what an absent visibility means: an employer repo sends
+// titles only, so its body never leaves the laptop by accident, and every other
+// repo sends the whole item.
+func (r Repo) defaultVisibility() portal.Visibility {
+	if r.Employer {
+		return portal.VisibilityTitlesOnly
+	}
+	return portal.VisibilityFull
 }
 
 // resolvePath expands $VAR and ${VAR}, expands a leading ~, and rejects a git

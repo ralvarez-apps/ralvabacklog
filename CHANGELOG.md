@@ -38,6 +38,9 @@
   environment > file > default precedence and the token honored through `<VAR>_FILE`. `rdk push` with no
   flags pushes every repo in the registry, and `--root` keeps the single-backlog form (ADR 0013).
 - Respect a repo's `visibility`: `titles-only` sends no body, emptied at the mapping so it cannot leak.
+- Default an employer repo to `titles-only`: `[[repos]]` takes `employer = true`, and a repo without an
+  explicit `visibility` sends titles only when marked, full otherwise. The flag stays local, so a push
+  never asks the portal what may leave the laptop (ralvadocket ADR 0016).
 - Resolve a repo path's `$VAR`/`${VAR}` too, fail on one that is not set, and reject a git remote with a
   message instead of reading it as a path.
 - Classify a portal failure with `portal.Classify`: the reason the server attaches maps to the house error

@@ -113,42 +113,51 @@ func TestPushSendsTheSnapshot(t *testing.T) {
 }
 
 // TestPushReadsTheRegistry: with no --root, every repo in rdk.toml is pushed, and
-// a titles-only repo sends no body.
+// a titles-only repo sends no body, whether the file set the visibility or only
+// marked the repo as an employer's.
 func TestPushReadsTheRegistry(t *testing.T) {
-	private := newRoot(t)
-	if code, _, errOut := rdk(t, "add", "Private work", "--section", "api", "--root", private); code != exitOK {
-		t.Fatalf("add exit = %d, %s", code, errOut)
+	cases := []struct{ name, stanza string }{
+		{name: "explicit visibility", stanza: "visibility = \"titles-only\"\n"},
+		{name: "employer default", stanza: "employer = true\n"},
 	}
-	fake := &fakePusher{changed: true}
-	isolateConfig(t)
-	// isolateConfig set XDG_CONFIG_HOME; write the file where the loader looks.
-	dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "rdk")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	file := "portal = \"portal.test:443\"\n\n" +
-		"[[repos]]\npath = " + strconv.Quote(filepath.Dir(filepath.Dir(private))) + "\nvisibility = \"titles-only\"\n"
-	if err := os.WriteFile(filepath.Join(dir, "rdk.toml"), []byte(file), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			private := newRoot(t)
+			if code, _, errOut := rdk(t, "add", "Private work", "--section", "api", "--root", private); code != exitOK {
+				t.Fatalf("add exit = %d, %s", code, errOut)
+			}
+			fake := &fakePusher{changed: true}
+			isolateConfig(t)
+			// isolateConfig set XDG_CONFIG_HOME; write the file where the loader looks.
+			dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "rdk")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			file := "portal = \"portal.test:443\"\n\n" +
+				"[[repos]]\npath = " + strconv.Quote(filepath.Dir(filepath.Dir(private))) + "\n" + tc.stanza
+			if err := os.WriteFile(filepath.Join(dir, "rdk.toml"), []byte(file), 0o600); err != nil {
+				t.Fatal(err)
+			}
 
-	code, out, errOut := rdkWith(t, fakeDial(fake), "push")
-	if code != exitOK {
-		t.Fatalf("push exit = %d, stderr = %s", code, errOut)
-	}
-	got := fake.requests()
-	if len(got) != 1 {
-		t.Fatalf("pushed %d repos, want 1", len(got))
-	}
-	items := got[0].GetItems()
-	if len(items) != 1 {
-		t.Fatalf("items = %d, want 1", len(items))
-	}
-	if items[0].GetBody() != "" {
-		t.Errorf("titles-only repo sent a body: %q", items[0].GetBody())
-	}
-	if !strings.Contains(out, filepath.Dir(filepath.Dir(private))) {
-		t.Errorf("output %q names no repo", out)
+			code, out, errOut := rdkWith(t, fakeDial(fake), "push")
+			if code != exitOK {
+				t.Fatalf("push exit = %d, stderr = %s", code, errOut)
+			}
+			got := fake.requests()
+			if len(got) != 1 {
+				t.Fatalf("pushed %d repos, want 1", len(got))
+			}
+			items := got[0].GetItems()
+			if len(items) != 1 {
+				t.Fatalf("items = %d, want 1", len(items))
+			}
+			if items[0].GetBody() != "" {
+				t.Errorf("titles-only repo sent a body: %q", items[0].GetBody())
+			}
+			if !strings.Contains(out, filepath.Dir(filepath.Dir(private))) {
+				t.Errorf("output %q names no repo", out)
+			}
+		})
 	}
 }
 

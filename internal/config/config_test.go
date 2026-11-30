@@ -74,6 +74,35 @@ visibility = "titles-only"
 	}
 }
 
+// The employer flag moves the default only: a marked repo is titles-only unless
+// the file says otherwise, and an explicit setting wins either way.
+//
+//nolint:paralleltest // the config loader reads the process environment, which is global.
+func TestEmployerDefaultsVisibility(t *testing.T) {
+	cases := []struct {
+		name string
+		repo string
+		want portal.Visibility
+	}{
+		{name: "employer", repo: "employer = true\n", want: portal.VisibilityTitlesOnly},
+		{name: "other", repo: "", want: portal.VisibilityFull},
+		{name: "explicit full wins", repo: "employer = true\nvisibility = \"full\"\n", want: portal.VisibilityFull},
+		{name: "explicit titles-only wins", repo: "visibility = \"titles-only\"\n", want: portal.VisibilityTitlesOnly},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			withFile(t, "portal = \"p:1\"\n\n[[repos]]\npath = \"x\"\n"+tc.repo)
+			cfg, err := Load(pflag.NewFlagSet("test", pflag.ContinueOnError))
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if got := cfg.Repos[0].Visibility; got != tc.want {
+				t.Errorf("visibility = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // The precedence is flag > environment > file > default, and an unset flag never
 // overrides: that is the house loader's contract, asserted here because rdk
 // depends on it.

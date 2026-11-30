@@ -84,6 +84,10 @@ timeout = "30s"
 path = "~/Dev/active/projects/ralvarez-apps/autobacklog"
 
 [[repos]]
+path = "~/Dev/active/projects/acme"
+employer = true              # defaults to titles-only
+
+[[repos]]
 path = "/srv/private"
 visibility = "titles-only"   # never sends a body
 ```
@@ -91,6 +95,10 @@ visibility = "titles-only"   # never sends a body
 - `path` is a repo root: `~` and `$VAR`/`${VAR}` are expanded, an unset variable is an error, and a relative
   path means relative to the working directory. A git remote is rejected: clone it and name the checkout.
   `root` is the backlog inside it (`docs/backlog` by default). The portal never learns a path.
+- `employer = true` marks a repo whose content belongs to an employer: it defaults to `titles-only`, while
+  every other repo defaults to `full`. An explicit `visibility` wins, so `employer = true` with
+  `visibility = "full"` still sends bodies. The flag lives in this file and never leaves the laptop, so a
+  push does not need the portal to decide what may leave it.
 - `visibility = "titles-only"` empties the body at the mapping, so it cannot leak.
 - `token-env` names the variable with the service token; `<VAR>_FILE` is honored, so systemd's
   `LoadCredential=` works without putting the token in the environment.
