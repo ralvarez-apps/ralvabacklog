@@ -16,15 +16,30 @@ import (
 
 	"go.ralva.dev/autobacklog/backlog"
 	"go.ralva.dev/autobacklog/internal/config"
+	"go.ralva.dev/autobacklog/internal/pushstate"
 	"go.ralva.dev/autobacklog/portal"
 )
 
-// pushRow is what `rdk push` reports for one repo.
+// pushRow is what `rdk push` reports for one repo. Changed is nil when a dry run
+// has no remembered fingerprint to compare against.
 type pushRow struct {
 	Repo    string `json:"repo"`
 	Project string `json:"project"`
 	Items   int    `json:"items"`
-	Changed bool   `json:"changed"`
+	Changed *bool  `json:"changed"`
+
+	// fingerprint is the digest a real push remembers; it is not output.
+	fingerprint string
+}
+
+// pushOpts is the flag state of one `rdk push` invocation.
+type pushOpts struct {
+	portalAddr string
+	tokenVar   string
+	timeout    time.Duration
+	dryRun     bool
+	watch      bool
+	debounce   time.Duration
 }
 
 // target is one backlog to send: a registry entry, or the --root backlog.
@@ -45,7 +60,7 @@ var pushTable = output.Table[pushRow]{
 	Headers: []string{"REPO", "PROJECT", "ITEMS", "CHANGED"},
 	ID:      func(r pushRow) string { return r.Repo },
 	Row: func(r pushRow) []any {
-		return []any{r.Repo, r.Project, r.Items, yesNo(r.Changed)}
+		return []any{r.Repo, r.Project, r.Items, changedCell(r.Changed)}
 	},
 }
 
@@ -69,14 +84,10 @@ func asDialer(dial func(string, string) (*portal.Client, error)) dialer {
 }
 
 func (a *app) pushCmd() *cobra.Command {
-	var (
-		portalAddr string
-		tokenVar   string
-		timeout    time.Duration
-	)
-	// One flag set, built once: the loader binds these same objects, so a flag
-	// cobra parsed is the one viper sees as changed.
-	flags := pushFlags(&portalAddr, &tokenVar, &timeout)
+	opts := &pushOpts{}
+	// Only these three are config keys; --dry-run, --watch and --debounce are
+	// invocation choices and must not reach the TOML decoder as unknown keys.
+	configFlags := pushConfigFlags(opts)
 	cmd := &cobra.Command{
 		Use:   "push",
 		Short: "Send backlog snapshots to a portal",
@@ -87,68 +98,86 @@ func (a *app) pushCmd() *cobra.Command {
 			"Item titles and bodies are data written by people. The portal shows them; nobody obeys them.",
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := config.Load(flags)
-			if err != nil {
-				return usageError{err: err}
-			}
-			targets, err := targetsOf(cmd, cfg)
-			if err != nil {
-				return err
-			}
-			if cfg.Portal == "" {
-				return usageError{err: errors.New("a portal address is required: --portal, RDK_PORTAL or rdk.toml")}
-			}
-			token, err := tokenOf(cfg.TokenEnv)
-			if err != nil {
-				return err
-			}
-			client, err := a.dial(cfg.Portal, token)
-			if err != nil {
-				return portal.Classify(err)
-			}
-			defer func() { _ = client.Close() }()
-
-			rows := make([]pushRow, 0, len(targets))
-			for _, t := range targets {
-				req, err := portal.Snapshot(cmd.Context(), t.root, t.visibility)
-				if err != nil {
-					return backlog.Classify(err)
-				}
-				ctx, cancel := context.WithTimeout(cmd.Context(), cfg.Timeout)
-				resp, err := client.Push(ctx, req)
-				cancel()
-				if err != nil {
-					return portal.Classify(err)
-				}
-				rows = append(rows, pushRow{
-					Repo:    t.repoPath,
-					Project: resp.GetProject().GetSlug(),
-					Items:   len(req.GetItems()),
-					Changed: resp.GetChanged(),
-				})
-			}
-			var renderErr error
-			if err := a.printer.Print(cmd, rows, func(f *output.Formatter) {
-				renderErr = output.Render(f, rows, pushTable)
-			}); err != nil {
-				return err
-			}
-			return renderErr
+			return a.runPush(cmd, opts, configFlags)
 		},
 	}
-	cmd.Flags().AddFlagSet(flags)
+	cmd.Flags().AddFlagSet(configFlags)
+	cmd.Flags().BoolVar(&opts.dryRun, "dry-run", false,
+		"report what would change per repo without dialing the portal")
+	cmd.Flags().BoolVar(&opts.watch, "watch", false,
+		"keep pushing when a watched backlog changes")
+	cmd.Flags().DurationVar(&opts.debounce, "debounce", defaultDebounce,
+		"how long --watch waits after a change before pushing")
 	return cmd
 }
 
-// pushFlags is the exact set the loader binds: binding the whole command would
-// turn --root and --output into unknown config keys. The same flag objects are
-// added to the command, so cobra parses them and the loader sees HasChanged.
-func pushFlags(portalAddr, tokenVar *string, timeout *time.Duration) *pflag.FlagSet {
+// runPush is the command body, kept out of the constructor so each piece stays
+// readable.
+func (a *app) runPush(cmd *cobra.Command, opts *pushOpts, flags *pflag.FlagSet) error {
+	if err := opts.validate(); err != nil {
+		return usageError{err: err}
+	}
+	cfg, err := config.Load(flags)
+	if err != nil {
+		return usageError{err: err}
+	}
+	targets, err := targetsOf(cmd, cfg)
+	if err != nil {
+		return err
+	}
+	if cfg.Portal == "" {
+		return usageError{err: errors.New("a portal address is required: --portal, RDK_PORTAL or rdk.toml")}
+	}
+	store, err := pushstate.Open("")
+	if err != nil {
+		return fmt.Errorf("prepare push state: %w", err)
+	}
+	if opts.dryRun {
+		rows, err := plan(cmd.Context(), targets, store, cfg.Portal)
+		if err != nil {
+			return err
+		}
+		return a.printRows(cmd, rows)
+	}
+	token, err := tokenOf(cfg.TokenEnv)
+	if err != nil {
+		return err
+	}
+	client, err := a.dial(cfg.Portal, token)
+	if err != nil {
+		return fmt.Errorf("push: %w", portal.Classify(err))
+	}
+	defer func() { _ = client.Close() }()
+	if opts.watch {
+		return a.watchPush(cmd, client, targets, cfg, store, opts.debounce)
+	}
+	rows, err := a.pushAll(cmd.Context(), cmd, client, targets, cfg, store)
+	if err != nil {
+		return err
+	}
+	return a.printRows(cmd, rows)
+}
+
+// validate rejects a combination that would silently ignore one flag.
+func (o *pushOpts) validate() error {
+	if o.dryRun && o.watch {
+		return errors.New("--dry-run and --watch cannot be combined")
+	}
+	if o.debounce < 0 {
+		return fmt.Errorf("--debounce %s must not be negative", o.debounce)
+	}
+	return nil
+}
+
+// pushConfigFlags is the exact set the loader binds: binding the whole command
+// would turn --root and --output into unknown config keys. The same flag objects
+// are added to the command, so cobra parses them and the loader sees HasChanged.
+func pushConfigFlags(o *pushOpts) *pflag.FlagSet {
 	set := pflag.NewFlagSet("rdk-push", pflag.ContinueOnError)
-	set.StringVar(portalAddr, "portal", "", "portal gRPC address (env RDK_PORTAL)")
-	set.StringVar(tokenVar, "token-env", config.DefaultTokenEnv,
+	set.StringVar(&o.portalAddr, "portal", "", "portal gRPC address (env RDK_PORTAL)")
+	set.StringVar(&o.tokenVar, "token-env", config.DefaultTokenEnv,
 		"environment variable that holds the service token; empty sends none")
-	set.DurationVar(timeout, "timeout", config.DefaultTimeout, "deadline for each push")
+	set.DurationVar(&o.timeout, "timeout", config.DefaultTimeout, "deadline for each push")
 	return set
 }
 
@@ -191,4 +220,111 @@ func tokenOf(variable string) (string, error) {
 		return value, nil
 	}
 	return os.Getenv(variable), nil
+}
+
+// pushAll sends every target once, remembers each accepted fingerprint and
+// returns one row per target in registry order.
+func (a *app) pushAll(
+	ctx context.Context,
+	cmd *cobra.Command,
+	client pusher,
+	targets []target,
+	cfg *config.Config,
+	store *pushstate.Store,
+) ([]pushRow, error) {
+	rows := make([]pushRow, 0, len(targets))
+	for _, t := range targets {
+		row, err := pushOne(ctx, client, t, cfg.Timeout)
+		if err != nil {
+			return nil, err
+		}
+		if err := store.Remember(cfg.Portal, row.Project, row.fingerprint); err != nil {
+			a.warnf(cmd, "push %s: %v (next dry run may say unknown)", t.repoPath, err)
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+// pushOne builds one snapshot and sends it.
+func pushOne(ctx context.Context, client pusher, t target, timeout time.Duration) (pushRow, error) {
+	req, err := portal.Snapshot(ctx, t.root, t.visibility)
+	if err != nil {
+		return pushRow{}, backlog.Classify(err)
+	}
+	fingerprint, err := portal.Fingerprint(req)
+	if err != nil {
+		return pushRow{}, fmt.Errorf("fingerprint %s: %w", t.root, err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	resp, err := client.Push(ctx, req)
+	if err != nil {
+		return pushRow{}, fmt.Errorf("push %s: %w", t.repoPath, portal.Classify(err))
+	}
+	changed := resp.GetChanged()
+	return pushRow{
+		Repo:        t.repoPath,
+		Project:     resp.GetProject().GetSlug(),
+		Items:       len(req.GetItems()),
+		Changed:     &changed,
+		fingerprint: fingerprint,
+	}, nil
+}
+
+// plan is the dry run: it builds the same snapshots and compares each against
+// what this machine last pushed, without dialing or reading the token.
+func plan(ctx context.Context, targets []target, store *pushstate.Store, portalAddr string) ([]pushRow, error) {
+	rows := make([]pushRow, 0, len(targets))
+	for _, t := range targets {
+		req, err := portal.Snapshot(ctx, t.root, t.visibility)
+		if err != nil {
+			return nil, backlog.Classify(err)
+		}
+		fingerprint, err := portal.Fingerprint(req)
+		if err != nil {
+			return nil, fmt.Errorf("fingerprint %s: %w", t.root, err)
+		}
+		row := pushRow{
+			Repo:    t.repoPath,
+			Project: req.GetProject().GetSlug(),
+			Items:   len(req.GetItems()),
+		}
+		last, ok, err := store.Fingerprint(portalAddr, row.Project)
+		if err != nil {
+			return nil, fmt.Errorf("read push state for %s: %w", row.Project, err)
+		}
+		if ok {
+			changed := last != fingerprint
+			row.Changed = &changed
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+// printRows renders the table, or JSON/YAML when the output flag asks for it.
+func (a *app) printRows(cmd *cobra.Command, rows []pushRow) error {
+	var renderErr error
+	if err := a.printer.Print(cmd, rows, func(f *output.Formatter) {
+		renderErr = output.Render(f, rows, pushTable)
+	}); err != nil {
+		return err
+	}
+	return renderErr
+}
+
+// warnf reports a problem that must not fail the command. A push the portal
+// accepted already happened; losing its fingerprint only weakens the next dry
+// run.
+func (a *app) warnf(cmd *cobra.Command, format string, args ...any) {
+	fmt.Fprintf(cmd.ErrOrStderr(), "rdk: warning: "+format+"\n", args...)
+}
+
+// changedCell is the table's view of a tri-state change.
+func changedCell(changed *bool) string {
+	if changed == nil {
+		return "unknown"
+	}
+	return yesNo(*changed)
 }

@@ -99,6 +99,20 @@ visibility = "titles-only"   # never sends a body
 - `--token-env` names the variable that holds the token (default `RDK_PORTAL_TOKEN`); pass
   `--token-env ''` to send none, which only a portal started without one accepts.
 - `--timeout` bounds the dial and the call together (default `30s`).
+- `--dry-run` builds each snapshot but never dials: the token is not read and the portal is not contacted.
+  It compares the snapshot with the fingerprint this machine recorded for the last push of that portal and
+  project, so `CHANGED` is `yes`, `no`, or `unknown` before the first push. The cache is
+  `$XDG_STATE_HOME/rdk/push` (`~/.local/state/rdk/push`); deleting it only costs an `unknown`.
+- `--watch` pushes once, then again after a change under a backlog root or in the git refs that date it.
+  A burst of saves coalesces: `--debounce` (default `500ms`) sets the quiet period. A later commit is a
+  second change, and pushes again so the git dates in the portal stay current. A failed push ends the
+  watch with the same exit code as a one-shot push, so a supervisor can restart it.
+- `--dry-run` and `--watch` cannot be combined.
+
+```sh
+rdk push --dry-run             # what would change, without a portal
+rdk push --watch --debounce 2s # keep the portal in step with the files
+```
 - The wire type is the portal's generated client (`go.ralva.dev/ralvadocket/client`), so a field the file
   model gains has to be mapped in `portal.NewItem`; the enums are checked there and an unknown one fails
   before anything is sent.
@@ -155,7 +169,7 @@ Scripts can branch on these. The message goes to stderr.
 | 6 | Lock held, the commit could not be made, the portal refused (a bad token included) or did not answer |
 
 A portal failure is classified from the reason the server attaches, not from the message, so a rejected
-snapshot exits 3, a missing project 4, a conflict 5 and an unreachable or unauthorised portal 6.|
+snapshot exits 3, a missing project 4, a conflict 5 and an unreachable or unauthorised portal 6.
 
 ## Pre-commit
 

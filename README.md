@@ -8,7 +8,7 @@ Each backlog item is one Markdown file under `docs/backlog/<state>/<id>-<slug>.m
 
 The file adapter is here, with its history: `rdk`, `backlog`, `gitdates`, the item contracts and the local MCP server were moved from `ralvadocket` with `git filter-repo`. They build and pass their tests under the module `go.ralva.dev/autobacklog`.
 
-`rdk push` sends a project's snapshot to a `ralvadocket` portal over gRPC with that repo's generated client (ADR 0012); the client is consumed as a pseudo-version until it is tagged. The registry and the client config are `rdk.toml` (ADR 0013), and a repo marked `titles-only` never sends a body. Not done yet: `--dry-run` and `--watch`, and the systemd timer example. The plan is this repo's own backlog (`docs/backlog/`), managed with `rdk`.
+`rdk push` sends a project's snapshot to a `ralvadocket` portal over gRPC with that repo's generated client (ADR 0012); the client is consumed as a pseudo-version until it is tagged. The registry and the client config are `rdk.toml` (ADR 0013), and a repo marked `titles-only` never sends a body. `--dry-run` reports what would change without dialing, and `--watch` re-pushes on a debounced change. A systemd user service and timer in `contrib/systemd/` do the periodic push. The plan is this repo's own backlog (`docs/backlog/`), managed with `rdk`.
 
 ```sh
 task build:rdk                              # bin/rdk
