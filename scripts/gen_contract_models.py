@@ -30,7 +30,7 @@ def main() -> None:
             files.append(str(dst))
         subprocess.run(
             [
-                "go", "run", "github.com/atombender/go-jsonschema@latest",
+                "go", "tool", "go-jsonschema",
                 "-p", "backlogschema",
                 "-o", str(OUT),
                 "--only-models",

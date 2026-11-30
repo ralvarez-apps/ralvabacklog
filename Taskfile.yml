@@ -63,7 +63,7 @@ tasks:
   mcp:gen:
     desc: Regenerate the MCP tool argument and output models
     cmds:
-      - go run github.com/atombender/go-jsonschema@latest -p mcpschemas -o internal/mcp/gen/types.gen.go --only-models --disable-omitzero --capitalization ID --struct-name-from-title --tags json contracts/schema/mcp/*_arguments.json contracts/schema/mcp/*_output.json
+      - go tool go-jsonschema -p mcpschemas -o internal/mcp/gen/types.gen.go --only-models --disable-omitzero --capitalization ID --struct-name-from-title --tags json contracts/schema/mcp/*_arguments.json contracts/schema/mcp/*_output.json
 
   mcp:check:
     desc: Fail if internal/mcp/gen/types.gen.go is stale
