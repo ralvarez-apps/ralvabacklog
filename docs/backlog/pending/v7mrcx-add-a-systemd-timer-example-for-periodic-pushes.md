@@ -20,3 +20,17 @@ registry pinned with `CONFIG_FILE_rdk`, and the token staged with `LoadCredentia
 Not yet run: enabling the timer writes `~/.config/systemd/user` and needs a portal token at
 `~/.config/rdk/portal-token`, so it waits for the owner. On this machine `GOBIN` is the mise Go bin,
 so `ExecStart=%h/go/bin/rdk` must be changed to that path.
+
+**2026-11-30: the units are committed.** `37f3293` puts `contrib/systemd/rdk-push.{service,timer}` and
+`docs/guides/systemd.md` on `main`. What is left is the live install, which writes outside the repo and
+needs a portal token, so it waits for the owner:
+
+1. `task install`, then set `ExecStart=` to `go env GOBIN`'s path — on this machine
+   `/mnt/secondary/dev-cache/mise/installs/go/1.27.4/bin/rdk`, not `%h/go/bin/rdk`.
+2. `install -d -m 700 ~/.config/rdk` and write the token to `~/.config/rdk/portal-token`, mode 600.
+   `~/.config/rdk` does not exist yet, and neither does the `rdk.toml` the unit pins.
+3. Copy the two units into `~/.config/systemd/user/`, `systemctl --user daemon-reload`, then
+   `enable --now rdk-push.timer` and read `journalctl --user -u rdk-push.service` for one row per repo.
+
+Blocked in practice on `xzqdhp`: the `rdk` on `PATH` is a stale build whose `--version` exits 2, so fix
+that first or the unit may run the wrong binary.
