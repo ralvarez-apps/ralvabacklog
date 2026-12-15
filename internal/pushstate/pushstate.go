@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"go.ralva.dev/lib/fileio"
 )
 
 const (
@@ -82,25 +84,8 @@ func (s *Store) Remember(portal, project, fingerprint string) error {
 	if err := os.MkdirAll(s.dir, dirPerm); err != nil {
 		return fmt.Errorf("push state: create %s: %w", s.dir, err)
 	}
-	tmp, err := os.CreateTemp(s.dir, ".fingerprint-*")
-	if err != nil {
-		return fmt.Errorf("push state: create temp: %w", err)
-	}
-	name := tmp.Name()
-	defer func() { _ = os.Remove(name) }()
-	if _, err := tmp.WriteString(fingerprint + "\n"); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("push state: write: %w", err)
-	}
-	if err := tmp.Chmod(filePerm); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("push state: chmod: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("push state: close: %w", err)
-	}
-	if err := os.Rename(name, s.path(portal, project)); err != nil {
-		return fmt.Errorf("push state: rename: %w", err)
+	if err := fileio.WriteFileAtomic(s.path(portal, project), []byte(fingerprint+"\n"), filePerm); err != nil {
+		return fmt.Errorf("push state: save: %w", err)
 	}
 	return nil
 }

@@ -11,6 +11,7 @@ require (
 	go.ralva.dev/lib/config v0.8.1
 	go.ralva.dev/lib/config/viper v0.1.2
 	go.ralva.dev/lib/errkind v0.7.0
+	go.ralva.dev/lib/fileio v0.2.0
 	go.ralva.dev/lib/mcpserver v0.14.0
 	go.ralva.dev/lib/term v0.73.0
 	go.ralva.dev/ralvadocket/client v0.1.0

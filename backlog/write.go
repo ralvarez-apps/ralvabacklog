@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+
+	"go.ralva.dev/lib/fileio"
 )
 
 const maxIDAttempts = 10
@@ -266,9 +268,8 @@ func createExclusive(path, content string) error {
 
 // writeAtomic replaces path with content through a temporary file in the same folder.
 func writeAtomic(path, content string) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(content), permFile); err != nil {
-		return err
+	if err := fileio.WriteFileAtomic(path, []byte(content), permFile); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
 	}
-	return os.Rename(tmp, path)
+	return nil
 }
