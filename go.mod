@@ -12,7 +12,7 @@ require (
 	go.ralva.dev/lib/config/viper v0.1.2
 	go.ralva.dev/lib/errkind v0.7.1
 	go.ralva.dev/lib/fileio v0.2.0
-	go.ralva.dev/lib/mcpserver v0.16.1
+	go.ralva.dev/lib/mcpserver v0.17.0
 	go.ralva.dev/lib/term v0.74.1
 	go.ralva.dev/ralvadocket/client v0.1.0
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006
