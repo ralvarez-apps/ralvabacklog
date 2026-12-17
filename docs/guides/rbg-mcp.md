@@ -1,26 +1,26 @@
 ---
 status: active
-project: autobacklog
+project: ralvabacklog
 date: 2026-11-01
-related: [guides/rdk.md, adr/0003-random-id-and-item-schema.md, adr/0007-the-mcp-server-is-a-subcommand.md]
+related: [guides/rbg.md, adr/0003-random-id-and-item-schema.md, adr/0007-the-mcp-server-is-a-subcommand.md, adr/0014-rename-to-ralvabacklog-and-rbg.md]
 ---
 
-# The rdk MCP server
+# The rbg MCP server
 
-`rdk mcp` serves the backlog to an agent over MCP, on stdio. It is the same
+`rbg mcp` serves the backlog to an agent over MCP, on stdio. It is the same
 library as the rest of the CLI (`backlog`), so an agent and a person get the
-same rules and the same errors. The server code lives in `internal/mcp/`; `rdk
-mcp` is only the entry point (ADR 0007).
+same rules and the same errors. The server code lives in `internal/mcp/`; `rbg
+mcp` is only the entry point (ADR 0007, ADR 0014).
 
 ## Run it
 
 ```sh
-rdk mcp                       # read and write tools
-rdk mcp --read-only           # reads only
-rdk mcp --root ~/repo/docs/backlog
+rbg mcp                       # read and write tools
+rbg mcp --read-only           # reads only
+rbg mcp --root ~/repo/docs/backlog
 ```
 
-`--root` defaults to `docs/backlog`; `RDK_ROOT` sets it too. Stdout carries the
+`--root` defaults to `docs/backlog`; `RBG_ROOT` sets it too (`RDK_ROOT` fallback). Stdout carries the
 protocol and stays clean; logs go to stderr.
 
 The server keeps the git dates of the checkout between calls, keyed by HEAD, so
@@ -30,10 +30,10 @@ call. A new commit moves HEAD and the next call walks again.
 ## Register it in a client
 
 ```sh
-rdk mcp install                     # .mcp.json and opencode.json
-rdk mcp install --for opencode      # only opencode.json
-rdk mcp install --read-only         # register the server with --read-only
-rdk mcp install --name backlog      # register it under another key
+rbg mcp install                     # .mcp.json and opencode.json
+rbg mcp install --for opencode      # only opencode.json
+rbg mcp install --read-only         # register the server with --read-only
+rbg mcp install --name backlog      # register it under another key
 ```
 
 It preserves the servers and keys already in the file, is idempotent, and writes
@@ -41,22 +41,22 @@ the two shapes the clients read:
 
 ```json
 // .mcp.json (Claude Code)
-{ "mcpServers": { "rdk": { "command": "rdk", "args": ["mcp", "--read-only"] } } }
+{ "mcpServers": { "rbg": { "command": "rbg", "args": ["mcp", "--read-only"] } } }
 ```
 
 ```json
 // opencode.json (OpenCode)
-{ "mcp": { "servers": { "rdk": { "type": "local", "command": ["rdk", "mcp", "--read-only"] } } } }
+{ "mcp": { "servers": { "rbg": { "type": "local", "command": ["rbg", "mcp", "--read-only"] } } } }
 ```
 
-`rdk` must be on `PATH` (the client launches it, not you), so `task install` (`go
-install ./cmd/rdk`) first, and again after each change you want the clients to see.
+`rbg` must be on `PATH` (the client launches it, not you), so `task install` (`go
+install ./cmd/rbg ./cmd/rdk`) first, and again after each change you want the clients to see.
 It lands in `GOBIN`, which mise puts on `PATH` with the Go toolchain. A `go:` pin of
-`rdk` in the global mise config installs a copy at one commit, and a mise shim for it
+`rbg` in the global mise config installs a copy at one commit, and a mise shim for it
 fails with "No version is set for shim" in a directory where that pin does not apply;
 the binary in `GOBIN` has no such dependency. The client starts the server when a
 session starts, so restart the session after installing. To check it by hand, send
-`initialize`, then `tools/call` with `list_projects`, on the stdin of `rdk mcp`.
+`initialize`, then `tools/call` with `list_projects`, on the stdin of `rbg mcp`.
 Start with `--read-only` until you trust the agent with writes.
 
 ## Tools
@@ -95,5 +95,5 @@ advertises its output schema, so a client can check results.
 - An argument is rejected before the library runs: the message names the field
   that does not match the schema, for example a state outside `pending`,
   `active`, `done` or `archive`.
-- The client says it cannot start the server: `rdk` is not on its `PATH`. Either
+- The client says it cannot start the server: `rbg` is not on its `PATH`. Either
   put it there or change the `command` in the config to an absolute path.

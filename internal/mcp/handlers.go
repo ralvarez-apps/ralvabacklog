@@ -9,8 +9,8 @@ import (
 	"go.ralva.dev/lib/errkind"
 	"go.ralva.dev/lib/mcpserver"
 
-	"go.ralva.dev/autobacklog/backlog"
-	mcpschemas "go.ralva.dev/autobacklog/internal/mcp/gen"
+	"go.ralva.dev/ralvabacklog/backlog"
+	mcpschemas "go.ralva.dev/ralvabacklog/internal/mcp/gen"
 )
 
 // handlers drive backlog for each tool. Every handler returns its library

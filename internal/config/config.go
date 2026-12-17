@@ -1,10 +1,10 @@
-// Package config loads rdk's client configuration: where the portal is, which
+// Package config loads rbg's client configuration: where the portal is, which
 // environment variable holds the service token, and the registry of local repos
 // to push.
 //
 // The precedence is the house one, flag > environment > TOML > default, through
-// go.ralva.dev/lib/config/viper. The file is rdk.toml, searched in
-// $XDG_CONFIG_HOME/rdk (or ~/.config/rdk); CONFIG_FILE_rdk points at another one.
+// go.ralva.dev/lib/config/viper. The file is rbg.toml, searched in
+// $XDG_CONFIG_HOME/rbg (or ~/.config/rbg); CONFIG_FILE_rbg points at another one.
 // A key the struct does not consume is a decode error, so a typo fails here
 // instead of being ignored.
 package config
@@ -12,6 +12,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -22,7 +23,7 @@ import (
 
 	viperconfig "go.ralva.dev/lib/config/viper"
 
-	"go.ralva.dev/autobacklog/portal"
+	"go.ralva.dev/ralvabacklog/portal"
 )
 
 // Repo is one local repository in the registry. The portal never learns the path.
@@ -56,10 +57,13 @@ type Config struct {
 
 const (
 	// service is the config file name and the suffix of CONFIG_FILE_<service>.
-	service = "rdk"
+	service = "rbg"
 	// DefaultTokenEnv is the environment variable that holds the service token
 	// unless the file names another one.
-	DefaultTokenEnv = "RDK_PORTAL_TOKEN"
+	DefaultTokenEnv = "RBG_PORTAL_TOKEN"
+	// LegacyTokenEnv is the deprecated fallback environment variable for the
+	// service token during the rdk -> rbg transition.
+	LegacyTokenEnv = "RDK_PORTAL_TOKEN"
 	// DefaultTimeout bounds one push, dial included.
 	DefaultTimeout = 30 * time.Second
 	// DefaultRoot is the backlog root inside every repo in the registry.
@@ -98,19 +102,52 @@ func Load(flags *pflag.FlagSet) (*Config, error) {
 			"repos":     []Repo{},
 		},
 		Env: map[string]string{
-			"portal":  "RDK_PORTAL",
-			"timeout": "RDK_TIMEOUT",
+			"portal":  "RBG_PORTAL",
+			"timeout": "RBG_TIMEOUT",
 		},
-		Flags:    flags,
-		Validate: (*Config).Validate,
+		Flags: flags,
 	})
 	if err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
+	if err := applyLegacyEnv(cfg, flags); err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
+	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}
 	if err := cfg.normalize(); err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}
 	return cfg, nil
+}
+
+// applyLegacyEnv preserves deprecated RDK_* environment variables while callers
+// migrate to RBG_*, honoring flag > RBG_* > RDK_* > TOML precedence.
+func applyLegacyEnv(cfg *Config, flags *pflag.FlagSet) error {
+	if !flagChanged(flags, "portal") && os.Getenv("RBG_PORTAL") == "" {
+		if legacy := os.Getenv("RDK_PORTAL"); legacy != "" {
+			cfg.Portal = legacy
+		}
+	}
+	if !flagChanged(flags, "timeout") && os.Getenv("RBG_TIMEOUT") == "" {
+		if legacy := os.Getenv("RDK_TIMEOUT"); legacy != "" {
+			dur, err := time.ParseDuration(legacy)
+			if err != nil {
+				return fmt.Errorf("RDK_TIMEOUT: %w", err)
+			}
+			cfg.Timeout = dur
+		}
+	}
+	return nil
+}
+
+func flagChanged(flags *pflag.FlagSet, name string) bool {
+	if flags == nil {
+		return false
+	}
+	flag := flags.Lookup(name)
+	return flag != nil && flag.Changed
 }
 
 // Validate checks what the decoder cannot: a usable target, a known visibility
@@ -188,5 +225,5 @@ func resolvePath(raw string) (string, error) {
 	return expanded, nil
 }
 
-// dirs is where rdk.toml is looked for: the XDG per-user config directory,
+// dirs is where rbg.toml is looked for: the XDG per-user config directory,
 // which the house default search path (/etc) does not cover.

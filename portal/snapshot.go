@@ -6,8 +6,8 @@ import (
 
 	backlogv1 "go.ralva.dev/ralvadocket/client/gen/ralvadocket/backlog/v1"
 
-	"go.ralva.dev/autobacklog/backlog"
-	"go.ralva.dev/autobacklog/gitdates"
+	"go.ralva.dev/ralvabacklog/backlog"
+	"go.ralva.dev/ralvabacklog/gitdates"
 )
 
 // Snapshot reads the project under root and every item in it, and returns the

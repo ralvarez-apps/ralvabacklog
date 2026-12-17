@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ import (
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing/object"
 
-	"go.ralva.dev/autobacklog/gitdates"
+	"go.ralva.dev/ralvabacklog/gitdates"
 )
 
 // commitBacklog stages everything under root and commits it with message.

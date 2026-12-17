@@ -41,7 +41,7 @@ func TestDefaultDirFollowsXDG(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DefaultDir: %v", err)
 	}
-	if want := filepath.Join(state, "rdk", "push"); dir != want {
+	if want := filepath.Join(state, "rbg", "push"); dir != want {
 		t.Errorf("DefaultDir = %q, want %q", dir, want)
 	}
 
@@ -52,7 +52,7 @@ func TestDefaultDirFollowsXDG(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DefaultDir: %v", err)
 	}
-	if want := filepath.Join(home, ".local", "state", "rdk", "push"); dir != want {
+	if want := filepath.Join(home, ".local", "state", "rbg", "push"); dir != want {
 		t.Errorf("relative XDG: DefaultDir = %q, want %q", dir, want)
 	}
 }

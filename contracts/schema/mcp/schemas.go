@@ -1,4 +1,4 @@
-// Package mcp embeds the JSON Schemas of the rdk MCP tools. Each tool has
+// Package mcp embeds the JSON Schemas of the rbg MCP tools. Each tool has
 // <tool>_arguments.json and <tool>_output.json. The schemas are the contract the
 // server advertises; the handlers in internal/mcp/ must match them.
 //

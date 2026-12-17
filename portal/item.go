@@ -1,4 +1,4 @@
-// Package portal builds the snapshot of one project that rdk sends to a
+// Package portal builds the snapshot of one project that rbg sends to a
 // ralvadocket portal, and carries it over gRPC with the portal's generated
 // client. It holds the one place where the file model of backlog meets the wire
 // model of the portal.
@@ -13,7 +13,7 @@ import (
 
 	backlogv1 "go.ralva.dev/ralvadocket/client/gen/ralvadocket/backlog/v1"
 
-	"go.ralva.dev/autobacklog/backlog"
+	"go.ralva.dev/ralvabacklog/backlog"
 )
 
 // NewItem maps a backlog item to the portal's Item. It is the only place the

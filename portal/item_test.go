@@ -15,7 +15,7 @@ import (
 
 	backlogv1 "go.ralva.dev/ralvadocket/client/gen/ralvadocket/backlog/v1"
 
-	"go.ralva.dev/autobacklog/backlog"
+	"go.ralva.dev/ralvabacklog/backlog"
 )
 
 var stateDirs = []string{"pending", "active", "done", "archive"}

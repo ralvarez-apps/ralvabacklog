@@ -10,15 +10,15 @@ tasks:
     cmds:
       - go build ./...
 
-  build:rdk:
-    desc: Build the rdk binary into bin/
+  build:rbg:
+    desc: Build the rbg binary into bin/
     cmds:
-      - go build -o bin/rdk ./cmd/rdk
+      - go build -o bin/rbg ./cmd/rbg
 
   install:
-    desc: Install rdk into $(go env GOBIN) so the MCP registration finds it
+    desc: Install rbg (and the deprecated rdk shim) into $(go env GOBIN)
     cmds:
-      - go install ./cmd/rdk
+      - go install ./cmd/rbg ./cmd/rdk
 
   test:
     desc: Run tests
@@ -55,9 +55,9 @@ tasks:
       - python3 scripts/docs_lint.py docs
 
   backlog:check:
-    desc: Validate this repo's own backlog with rdk
+    desc: Validate this repo's own backlog with rbg
     cmds:
-      - go run ./cmd/rdk check --root docs/backlog
+      - go run ./cmd/rbg check --root docs/backlog
 
   mcp:gen:
     desc: Regenerate the MCP tool argument and output models
@@ -99,6 +99,10 @@ tasks:
       - task: contracts:check
 
   # Deprecated aliases, kept one cycle (TASKFILE.md §7); delete in the next sweep.
+  build:rdk:
+    desc: "Deprecated - use build:rbg"
+    cmds: [{task: build:rbg}]
+
   mcp:generate:
     desc: "Deprecated - use mcp:gen"
     cmds: [{task: mcp:gen}]

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -16,6 +16,8 @@ import (
 	"google.golang.org/grpc/status"
 
 	backlogv1 "go.ralva.dev/ralvadocket/client/gen/ralvadocket/backlog/v1"
+
+	"go.ralva.dev/ralvabacklog/internal/config"
 )
 
 // fakePusher answers like a portal and records what it was asked to store.
@@ -60,23 +62,26 @@ func fakeDial(f *fakePusher) dialer {
 	return func(_, _ string) (pusher, error) { return f, nil }
 }
 
-// isolateConfig keeps the test off the user's rdk.toml and push state.
+// isolateConfig keeps the test off the user's rbg.toml and push state.
 func isolateConfig(t *testing.T) {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("CONFIG_FILE_rdk", "")
+	t.Setenv("CONFIG_FILE_rbg", "")
+	t.Setenv("RBG_PORTAL", "")
 	t.Setenv("RDK_PORTAL", "")
+	t.Setenv("RBG_TIMEOUT", "")
+	t.Setenv("RDK_TIMEOUT", "")
 }
 
-// rdkWith runs the CLI with a test transport.
-func rdkWith(t *testing.T, dial dialer, args ...string) (code int, stdout, stderr string) {
+// rbgWith runs the CLI with a test transport.
+func rbgWith(t *testing.T, dial dialer, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
-	return rdkWithDeps(t, deps{dial: dial, watch: defaultWatch}, args...)
+	return rbgWithDeps(t, deps{dial: dial, watch: defaultWatch}, args...)
 }
 
-// rdkWithDeps runs the CLI with every test seam.
-func rdkWithDeps(t *testing.T, d deps, args ...string) (code int, stdout, stderr string) {
+// rbgWithDeps runs the CLI with every test seam.
+func rbgWithDeps(t *testing.T, d deps, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
 	code = runWithDeps(d, args, &out, &errOut)
@@ -88,13 +93,13 @@ func rdkWithDeps(t *testing.T, d deps, args ...string) (code int, stdout, stderr
 // the item count and the portal's answer.
 func TestPushSendsTheSnapshot(t *testing.T) {
 	root := newRoot(t)
-	if code, _, errOut := rdk(t, "add", "First", "--section", "api", "--root", root); code != exitOK {
+	if code, _, errOut := rbgRun(t, "add", "First", "--section", "api", "--root", root); code != exitOK {
 		t.Fatalf("add exit = %d, %s", code, errOut)
 	}
 	fake := &fakePusher{changed: true}
 	isolateConfig(t)
 
-	code, out, errOut := rdkWith(t, fakeDial(fake), "push", "--portal", "portal.test:443", "--root", root)
+	code, out, errOut := rbgWith(t, fakeDial(fake), "push", "--portal", "portal.test:443", "--root", root)
 	if code != exitOK {
 		t.Fatalf("push exit = %d, stderr = %s", code, errOut)
 	}
@@ -112,7 +117,7 @@ func TestPushSendsTheSnapshot(t *testing.T) {
 	}
 }
 
-// TestPushReadsTheRegistry: with no --root, every repo in rdk.toml is pushed, and
+// TestPushReadsTheRegistry: with no --root, every repo in rbg.toml is pushed, and
 // a titles-only repo sends no body, whether the file set the visibility or only
 // marked the repo as an employer's.
 func TestPushReadsTheRegistry(t *testing.T) {
@@ -123,23 +128,24 @@ func TestPushReadsTheRegistry(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			private := newRoot(t)
-			if code, _, errOut := rdk(t, "add", "Private work", "--section", "api", "--root", private); code != exitOK {
+			code, _, errOut := rbgRun(t, "add", "Private work", "--section", "api", "--root", private)
+			if code != exitOK {
 				t.Fatalf("add exit = %d, %s", code, errOut)
 			}
 			fake := &fakePusher{changed: true}
 			isolateConfig(t)
 			// isolateConfig set XDG_CONFIG_HOME; write the file where the loader looks.
-			dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "rdk")
+			dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "rbg")
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
 			file := "portal = \"portal.test:443\"\n\n" +
 				"[[repos]]\npath = " + strconv.Quote(filepath.Dir(filepath.Dir(private))) + "\n" + tc.stanza
-			if err := os.WriteFile(filepath.Join(dir, "rdk.toml"), []byte(file), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, "rbg.toml"), []byte(file), 0o600); err != nil {
 				t.Fatal(err)
 			}
 
-			code, out, errOut := rdkWith(t, fakeDial(fake), "push")
+			code, out, errOut := rbgWith(t, fakeDial(fake), "push")
 			if code != exitOK {
 				t.Fatalf("push exit = %d, stderr = %s", code, errOut)
 			}
@@ -166,7 +172,7 @@ func TestPushReadsTheRegistry(t *testing.T) {
 func TestPushNeedsAPortal(t *testing.T) {
 	isolateConfig(t)
 	root := newRoot(t)
-	if code, _, _ := rdkWith(t, fakeDial(&fakePusher{}), "push", "--root", root); code != exitUsage {
+	if code, _, _ := rbgWith(t, fakeDial(&fakePusher{}), "push", "--root", root); code != exitUsage {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
 }
@@ -195,14 +201,14 @@ func fakeWatchFactory(w *fakeWatcher) watchFactory {
 func TestPushDryRunDoesNotDial(t *testing.T) {
 	isolateConfig(t)
 	root := newRoot(t)
-	if code, _, errOut := rdk(t, "add", "First", "--section", "api", "--root", root); code != exitOK {
+	if code, _, errOut := rbgRun(t, "add", "First", "--section", "api", "--root", root); code != exitOK {
 		t.Fatalf("add exit = %d, %s", code, errOut)
 	}
 	noDial := func(_, _ string) (pusher, error) {
 		t.Error("dry run dialed the portal")
 		return nil, errors.New("dialed")
 	}
-	code, out, errOut := rdkWithDeps(t, deps{dial: noDial, watch: defaultWatch},
+	code, out, errOut := rbgWithDeps(t, deps{dial: noDial, watch: defaultWatch},
 		"push", "--dry-run", "--portal", "portal.test:443", "--root", root)
 	if code != exitOK {
 		t.Fatalf("dry run exit = %d, stderr = %s", code, errOut)
@@ -219,11 +225,11 @@ func TestPushDryRunDoesNotDial(t *testing.T) {
 func TestPushDryRunComparesTheLastPush(t *testing.T) {
 	isolateConfig(t)
 	root := newRoot(t)
-	if code, _, errOut := rdk(t, "add", "First", "--section", "api", "--root", root); code != exitOK {
+	if code, _, errOut := rbgRun(t, "add", "First", "--section", "api", "--root", root); code != exitOK {
 		t.Fatalf("add exit = %d, %s", code, errOut)
 	}
 	fake := &fakePusher{changed: true}
-	if code, _, errOut := rdkWith(t, fakeDial(fake),
+	if code, _, errOut := rbgWith(t, fakeDial(fake),
 		"push", "--portal", "portal.test:443", "--root", root); code != exitOK {
 		t.Fatalf("push exit = %d, stderr = %s", code, errOut)
 	}
@@ -232,7 +238,7 @@ func TestPushDryRunComparesTheLastPush(t *testing.T) {
 		return nil, errors.New("dialed")
 	}
 	dry := deps{dial: noDial, watch: defaultWatch}
-	code, out, errOut := rdkWithDeps(t, dry, "push", "--dry-run", "--portal", "portal.test:443", "--root", root)
+	code, out, errOut := rbgWithDeps(t, dry, "push", "--dry-run", "--portal", "portal.test:443", "--root", root)
 	if code != exitOK {
 		t.Fatalf("dry run exit = %d, stderr = %s", code, errOut)
 	}
@@ -240,10 +246,10 @@ func TestPushDryRunComparesTheLastPush(t *testing.T) {
 		t.Errorf("unchanged dry run = %q, want CHANGED no", out)
 	}
 
-	if code, _, errOut := rdk(t, "add", "Second", "--section", "api", "--root", root); code != exitOK {
+	if code, _, errOut := rbgRun(t, "add", "Second", "--section", "api", "--root", root); code != exitOK {
 		t.Fatalf("add exit = %d, %s", code, errOut)
 	}
-	code, out, errOut = rdkWithDeps(t, dry, "push", "--dry-run", "--portal", "portal.test:443", "--root", root)
+	code, out, errOut = rbgWithDeps(t, dry, "push", "--dry-run", "--portal", "portal.test:443", "--root", root)
 	if code != exitOK {
 		t.Fatalf("dry run exit = %d, stderr = %s", code, errOut)
 	}
@@ -257,7 +263,7 @@ func TestPushDryRunComparesTheLastPush(t *testing.T) {
 func TestPushDryRunAndWatchConflict(t *testing.T) {
 	isolateConfig(t)
 	root := newRoot(t)
-	code, _, _ := rdkWith(t, fakeDial(&fakePusher{}), "push", "--dry-run", "--watch",
+	code, _, _ := rbgWith(t, fakeDial(&fakePusher{}), "push", "--dry-run", "--watch",
 		"--portal", "portal.test:443", "--root", root)
 	if code != exitUsage {
 		t.Fatalf("exit = %d, want %d", code, exitUsage)
@@ -269,7 +275,7 @@ func TestPushDryRunAndWatchConflict(t *testing.T) {
 func TestPushWatchRepushesOnChange(t *testing.T) {
 	isolateConfig(t)
 	root := newRoot(t)
-	if code, _, errOut := rdk(t, "add", "First", "--section", "api", "--root", root); code != exitOK {
+	if code, _, errOut := rbgRun(t, "add", "First", "--section", "api", "--root", root); code != exitOK {
 		t.Fatalf("add exit = %d, %s", code, errOut)
 	}
 	fake := &fakePusher{changed: true, pushed: make(chan struct{}, 4)}
@@ -310,11 +316,11 @@ func TestPushWatchRepushesOnChange(t *testing.T) {
 func TestPushWatchExitCode(t *testing.T) {
 	isolateConfig(t)
 	root := newRoot(t)
-	if code, _, errOut := rdk(t, "add", "First", "--section", "api", "--root", root); code != exitOK {
+	if code, _, errOut := rbgRun(t, "add", "First", "--section", "api", "--root", root); code != exitOK {
 		t.Fatalf("add exit = %d, %s", code, errOut)
 	}
 	fake := &fakePusher{err: status.Error(codes.Unavailable, "down")}
-	code, _, _ := rdkWith(t, fakeDial(fake), "push", "--watch",
+	code, _, _ := rbgWith(t, fakeDial(fake), "push", "--watch",
 		"--portal", "portal.test:443", "--root", root)
 	if code != exitUnavailable {
 		t.Fatalf("exit = %d, want %d", code, exitUnavailable)
@@ -340,9 +346,31 @@ func waitFor(t *testing.T, ch <-chan struct{}, what string) {
 func TestPushWatchMissingRoot(t *testing.T) {
 	isolateConfig(t)
 	missing := filepath.Join(t.TempDir(), "nope")
-	code, _, _ := rdkWith(t, fakeDial(&fakePusher{}), "push", "--watch",
+	code, _, _ := rbgWith(t, fakeDial(&fakePusher{}), "push", "--watch",
 		"--portal", "portal.test:443", "--root", missing)
 	if code != exitNotFound {
 		t.Fatalf("exit = %d, want %d", code, exitNotFound)
+	}
+}
+
+func TestTokenFallbackToLegacyEnv(t *testing.T) {
+	t.Setenv("RBG_PORTAL_TOKEN", "")
+	t.Setenv("RBG_PORTAL_TOKEN_FILE", "")
+	t.Setenv("RDK_PORTAL_TOKEN", "legacy-tok")
+	t.Setenv("RDK_PORTAL_TOKEN_FILE", "")
+	tok, err := tokenOf(config.DefaultTokenEnv)
+	if err != nil {
+		t.Fatalf("tokenOf legacy: %v", err)
+	}
+	if tok != "legacy-tok" {
+		t.Fatalf("token = %q, want legacy-tok", tok)
+	}
+	t.Setenv("RBG_PORTAL_TOKEN", "rbg-tok")
+	tok, err = tokenOf(config.DefaultTokenEnv)
+	if err != nil {
+		t.Fatalf("tokenOf primary: %v", err)
+	}
+	if tok != "rbg-tok" {
+		t.Fatalf("token = %q, want rbg-tok", tok)
 	}
 }

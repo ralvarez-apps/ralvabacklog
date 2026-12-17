@@ -1,0 +1,17 @@
+[Unit]
+Description=Push rbg backlog snapshots to the portal
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Relative [[repos]] paths in rbg.toml mean relative to the working directory.
+WorkingDirectory=%h
+# Pin the registry: a service manager may start with a different XDG environment.
+Environment=CONFIG_FILE_rbg=%h/.config/rbg/rbg.toml
+# Stage the token in a private credentials directory, then point rbg's <VAR>_FILE
+# indirection at it. The token never enters the environment or the unit file.
+LoadCredential=portal-token:%h/.config/rbg/portal-token
+Environment=RBG_PORTAL_TOKEN_FILE=%d/portal-token
+# Adjust to where `task install` put the binary (go env GOBIN).
+ExecStart=%h/go/bin/rbg push

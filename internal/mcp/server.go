@@ -12,14 +12,14 @@ import (
 
 	"go.ralva.dev/lib/mcpserver"
 
-	"go.ralva.dev/autobacklog/backlog"
+	"go.ralva.dev/ralvabacklog/backlog"
 
 	// Aliased because this package is also called mcp.
-	mcpschema "go.ralva.dev/autobacklog/contracts/schema/mcp"
+	mcpschema "go.ralva.dev/ralvabacklog/contracts/schema/mcp"
 )
 
 // serverName is the implementation name advertised at initialize.
-const serverName = "rdk"
+const serverName = "rbg"
 
 // instructions is sent to the client at initialize.
 const instructions = "Tools that read and change the per-item markdown backlog of one repo. " +

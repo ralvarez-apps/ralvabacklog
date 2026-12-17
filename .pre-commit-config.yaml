@@ -19,9 +19,9 @@ repos:
   # Validates the backlog whenever its files change. Needs Go on the PATH.
   - repo: local
     hooks:
-      - id: rdk-check
-        name: rdk check (backlog)
-        entry: go run ./cmd/rdk check
+      - id: rbg-check
+        name: rbg check (backlog)
+        entry: go run ./cmd/rbg check
         language: system
         files: ^docs/backlog/
         pass_filenames: false

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 
 	"go.ralva.dev/lib/mcpserver/clientconfig"
 
-	rdkmcp "go.ralva.dev/autobacklog/internal/mcp"
+	rbgmcp "go.ralva.dev/ralvabacklog/internal/mcp"
 )
 
 // mcpCmd serves the backlog over MCP, or writes the server into a client's
@@ -28,11 +28,11 @@ func (a *app) mcpCmd() *cobra.Command {
 
 An MCP client such as Claude Code or OpenCode launches it; stdin and stdout
 carry JSON-RPC, so every log line goes to stderr. The root is the backlog of
-the directory the client starts it in (or --root / RDK_ROOT).
+the directory the client starts it in (or --root / RBG_ROOT).
 
 With --read-only only the tools that read the backlog are registered.
 
-To write the server into a client's project config, use 'rdk mcp install'.`,
+To write the server into a client's project config, use 'rbg mcp install'.`,
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return a.serveMCP(cmd.Context(), readOnly)
@@ -46,7 +46,7 @@ To write the server into a client's project config, use 'rdk mcp install'.`,
 // serveMCP runs the server until the process is interrupted.
 func (a *app) serveMCP(ctx context.Context, readOnly bool) error {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	srv, err := rdkmcp.NewServer(rdkmcp.Options{Root: a.root, ReadOnly: readOnly, Logger: logger})
+	srv, err := rbgmcp.NewServer(rbgmcp.Options{Root: a.root, ReadOnly: readOnly, Logger: logger})
 	if err != nil {
 		return err
 	}
@@ -69,14 +69,14 @@ func (a *app) mcpInstallCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "install",
 		Short: "Write the server into the project's Claude Code and OpenCode configs",
-		Long: `Write the rdk MCP server into the project config the clients read:
+		Long: `Write the rbg MCP server into the project config the clients read:
 .mcp.json for Claude Code (under "mcpServers") and opencode.json for OpenCode
 (under "mcp"). Other servers and keys are preserved, and running it twice
 changes nothing.
 
 --for picks the target (claude-code, opencode or all, the default); --read-only
 registers the server with --read-only; --name changes the key it is registered
-under (rdk by default).`,
+under (rbg by default).`,
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dir, err := os.Getwd()
@@ -89,12 +89,12 @@ under (rdk by default).`,
 			if err != nil {
 				return usageError{err: err}
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "registered the rdk MCP server (%s)\n", strings.Join(paths, ", "))
+			fmt.Fprintf(cmd.OutOrStdout(), "registered the rbg MCP server (%s)\n", strings.Join(paths, ", "))
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&tools, "for", "all", "tools to configure: claude-code, opencode or all")
-	cmd.Flags().StringVar(&name, "name", "rdk", "key the server is registered under")
+	cmd.Flags().StringVar(&name, "name", commandName, "key the server is registered under")
 	cmd.Flags().BoolVar(&readOnly, "read-only", false, "register the server with --read-only")
 	return cmd
 }

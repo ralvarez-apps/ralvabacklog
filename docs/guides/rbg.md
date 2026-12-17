@@ -1,41 +1,41 @@
 ---
 status: active
-project: autobacklog
+project: ralvabacklog
 date: 2026-11-01
-related: [adr/0001-backlog-one-file-per-item.md, adr/0003-random-id-and-item-schema.md]
+related: [adr/0001-backlog-one-file-per-item.md, adr/0003-random-id-and-item-schema.md, adr/0014-rename-to-ralvabacklog-and-rbg.md]
 ---
 
-# Using the rdk CLI
+# Using the rbg CLI
 
-`rdk` manages the per-item backlog of a repo under `docs/backlog/`. It is a thin
+`rbg` manages the per-item backlog of a repo under `docs/backlog/`. It is a thin
 layer over the library in `backlog`, so every rule (ADR-0003, the transitions,
 the checks) lives in one place.
 
 ## Setup
 
 ```sh
-go build -o rdk ./cmd/rdk     # or: go run ./cmd/rdk <args>
+go build -o rbg ./cmd/rbg     # or: go run ./cmd/rbg <args>
 ```
 
 The backlog root defaults to `docs/backlog`. Set it with `--root <dir>` or the
-`RDK_ROOT` environment variable.
+`RBG_ROOT` environment variable (`RDK_ROOT` is read as a fallback).
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `rdk add <title> --section <s>` | Create an item in `pending/` with a random id |
-| `rdk start <ref>` | `pending` to `active` |
-| `rdk done <ref>` | `pending` or `active` to `done` |
-| `rdk reopen <ref>` | `done` or `archive` back to `pending`; clears `resolution` |
-| `rdk archive <ref>` | Any state except `archive` to `archive` |
-| `rdk drop <ref>` | `pending`, `active` or `done` to `archive`, with `resolution: dropped` |
-| `rdk set <ref> ...` | Change frontmatter only; the file does not move |
-| `rdk list [filters]` | List items by state, priority, section, topic or blocked |
-| `rdk check` | Validate the whole backlog |
-| `rdk migrate <list.md>` | Convert a list-style backlog (`Doing`/`Next`/`Done`) into item files |
-| `rdk push` | Send this repo's backlog snapshot to a portal (see below) |
-| `rdk --version` | Print the module version and the short VCS revision |
+| `rbg add <title> --section <s>` | Create an item in `pending/` with a random id |
+| `rbg start <ref>` | `pending` to `active` |
+| `rbg done <ref>` | `pending` or `active` to `done` |
+| `rbg reopen <ref>` | `done` or `archive` back to `pending`; clears `resolution` |
+| `rbg archive <ref>` | Any state except `archive` to `archive` |
+| `rbg drop <ref>` | `pending`, `active` or `done` to `archive`, with `resolution: dropped` |
+| `rbg set <ref> ...` | Change frontmatter only; the file does not move |
+| `rbg list [filters]` | List items by state, priority, section, topic or blocked |
+| `rbg check` | Validate the whole backlog |
+| `rbg migrate <list.md>` | Convert a list-style backlog (`Doing`/`Next`/`Done`) into item files |
+| `rbg push` | Send this repo's backlog snapshot to a portal (see below) |
+| `rbg --version` | Print the module version and the short VCS revision |
 
 `<ref>` is an id such as `k7f3qz`, or `<project>#<id>` for another project.
 
@@ -51,33 +51,33 @@ The backlog root defaults to `docs/backlog`. Set it with `--root <dir>` or the
 ### Examples
 
 ```sh
-rdk add "Export backlog to JSON" --section api --topic export --priority p1
-rdk list --state pending,active --section api
-rdk list --blocked
-rdk set k7f3qz --priority p0 --topic export,cli
-rdk start k7f3qz --commit
-rdk check
+rbg add "Export backlog to JSON" --section api --topic export --priority p1
+rbg list --state pending,active --section api
+rbg list --blocked
+rbg set k7f3qz --priority p0 --topic export,cli
+rbg start k7f3qz --commit
+rbg check
 ```
 
 ## Pushing to a portal
 
-`rdk push` sends the whole estate of the project under the root to a `ralvadocket` portal: its identity,
+`rbg push` sends the whole estate of the project under the root to a `ralvadocket` portal: its identity,
 every item with its state, path and git dates, and the HEAD commit they were read at. The portal replaces
 what it holds for that project with the request, so an item deleted here disappears there.
 
 ```sh
-export RDK_PORTAL_TOKEN=...   # service token, never from a file in the repo
-rdk push                      # every repo in rdk.toml
-rdk push --root docs/backlog  # or just this backlog, ignoring the registry
+export RBG_PORTAL_TOKEN=...   # service token, never from a file in the repo
+rbg push                      # every repo in rbg.toml
+rbg push --root docs/backlog  # or just this backlog, ignoring the registry
 ```
 
-The client config is `rdk.toml`, in `$XDG_CONFIG_HOME/rdk` (or `~/.config/rdk`); `CONFIG_FILE_rdk` points
+The client config is `rbg.toml`, in `$XDG_CONFIG_HOME/rbg` (or `~/.config/rbg`); `CONFIG_FILE_rbg` points
 at another file. The loader is the house one, so the precedence is flag > environment > file > default, and a
 key it does not know fails instead of being ignored.
 
 ```toml
 portal = "portal.example:9090"
-token-env = "RDK_PORTAL_TOKEN"
+token-env = "RBG_PORTAL_TOKEN"
 timeout = "30s"
 
 [[repos]]
@@ -104,13 +104,13 @@ visibility = "titles-only"   # never sends a body
   `LoadCredential=` works without putting the token in the environment.
 
 - The call is idempotent: pushing the same estate twice reports `CHANGED no` the second time.
-- `--token-env` names the variable that holds the token (default `RDK_PORTAL_TOKEN`); pass
+- `--token-env` names the variable that holds the token (default `RBG_PORTAL_TOKEN`, with `RDK_PORTAL_TOKEN` fallback); pass
   `--token-env ''` to send none, which only a portal started without one accepts.
 - `--timeout` bounds the dial and the call together (default `30s`).
 - `--dry-run` builds each snapshot but never dials: the token is not read and the portal is not contacted.
   It compares the snapshot with the fingerprint this machine recorded for the last push of that portal and
   project, so `CHANGED` is `yes`, `no`, or `unknown` before the first push. The cache is
-  `$XDG_STATE_HOME/rdk/push` (`~/.local/state/rdk/push`); deleting it only costs an `unknown`.
+  `$XDG_STATE_HOME/rbg/push` (`~/.local/state/rbg/push`); deleting it only costs an `unknown`.
 - `--watch` pushes once, then again after a change under a backlog root or in the git refs that date it.
   A burst of saves coalesces: `--debounce` (default `500ms`) sets the quiet period. A later commit is a
   second change, and pushes again so the git dates in the portal stay current. A failed push ends the
@@ -118,8 +118,8 @@ visibility = "titles-only"   # never sends a body
 - `--dry-run` and `--watch` cannot be combined.
 
 ```sh
-rdk push --dry-run             # what would change, without a portal
-rdk push --watch --debounce 2s # keep the portal in step with the files
+rbg push --dry-run             # what would change, without a portal
+rbg push --watch --debounce 2s # keep the portal in step with the files
 ```
 - The wire type is the portal's generated client (`go.ralva.dev/ralvadocket/client`), so a field the file
   model gains has to be mapped in `portal.NewItem`; the enums are checked there and an unknown one fails
@@ -127,7 +127,7 @@ rdk push --watch --debounce 2s # keep the portal in step with the files
 
 ## Migrating a list-style backlog
 
-`rdk migrate` reads a backlog written as sections and checkboxes:
+`rbg migrate` reads a backlog written as sections and checkboxes:
 
 ```md
 ## Doing
@@ -154,8 +154,8 @@ Rules:
 Always preview first:
 
 ```sh
-rdk migrate docs/backlog/bus.md --dry-run
-rdk migrate docs/backlog/bus.md --project bus --root /tmp/copy/docs/backlog
+rbg migrate docs/backlog/bus.md --dry-run
+rbg migrate docs/backlog/bus.md --project bus --root /tmp/copy/docs/backlog
 ```
 
 `migrate` refuses a root that already has `project.md` or items. It never deletes
@@ -171,7 +171,7 @@ Scripts can branch on these. The message goes to stderr.
 | 0 | Success |
 | 1 | Unexpected failure |
 | 2 | Bad flags or arguments |
-| 3 | The backlog data is invalid (`rdk check` reports it) |
+| 3 | The backlog data is invalid (`rbg check` reports it) |
 | 4 | Root or item not found |
 | 5 | Conflict: invalid transition, duplicate id, or a non-empty migration target |
 | 6 | Lock held, the commit could not be made, the portal refused (a bad token included) or did not answer |
@@ -181,4 +181,4 @@ snapshot exits 3, a missing project 4, a conflict 5 and an unreachable or unauth
 
 ## Pre-commit
 
-`.pre-commit-config.yaml` runs `rdk check` when files under `docs/backlog/` change.
+`.pre-commit-config.yaml` runs `rbg check` when files under `docs/backlog/` change.

@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"go.ralva.dev/autobacklog/gitdates"
+	"go.ralva.dev/ralvabacklog/gitdates"
 )
 
 // Reader reads items and remembers the git dates of a checkout between calls,

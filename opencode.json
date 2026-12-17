@@ -4,9 +4,9 @@
   ],
   "mcp": {
     "servers": {
-      "rdk": {
+      "rbg": {
         "command": [
-          "rdk",
+          "rbg",
           "mcp",
           "--read-only"
         ],

@@ -9,22 +9,25 @@ import (
 
 	"github.com/spf13/pflag"
 
-	"go.ralva.dev/autobacklog/portal"
+	"go.ralva.dev/ralvabacklog/portal"
 )
 
-// withFile writes rdk.toml under a temporary XDG_CONFIG_HOME and returns nothing;
+// withFile writes rbg.toml under a temporary XDG_CONFIG_HOME and returns nothing;
 // the loader looks there because dirs() follows XDG first.
 func withFile(t *testing.T, body string) {
 	t.Helper()
 	base := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", base)
-	t.Setenv("CONFIG_FILE_rdk", "")
+	t.Setenv("CONFIG_FILE_rbg", "")
+	t.Setenv("RBG_PORTAL", "")
 	t.Setenv("RDK_PORTAL", "")
-	dir := filepath.Join(base, "rdk")
+	t.Setenv("RBG_TIMEOUT", "")
+	t.Setenv("RDK_TIMEOUT", "")
+	dir := filepath.Join(base, "rbg")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(dir, "rdk.toml")
+	path := filepath.Join(dir, "rbg.toml")
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +38,7 @@ func TestLoadFile(t *testing.T) {
 
 	withFile(t, `
 portal = "portal.example:9090"
-token-env = "RDK_TOKEN"
+token-env = "RBG_TOKEN"
 timeout = "5s"
 
 [[repos]]
@@ -50,7 +53,7 @@ visibility = "titles-only"
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.Portal != "portal.example:9090" || cfg.TokenEnv != "RDK_TOKEN" {
+	if cfg.Portal != "portal.example:9090" || cfg.TokenEnv != "RBG_TOKEN" {
 		t.Errorf("portal/token = %q/%q", cfg.Portal, cfg.TokenEnv)
 	}
 	if cfg.Timeout != 5*time.Second {
@@ -104,11 +107,11 @@ func TestEmployerDefaultsVisibility(t *testing.T) {
 }
 
 // The precedence is flag > environment > file > default, and an unset flag never
-// overrides: that is the house loader's contract, asserted here because rdk
+// overrides: that is the house loader's contract, asserted here because rbg
 // depends on it.
 func TestLoadPrecedence(t *testing.T) {
 	withFile(t, "portal = \"from-file:1\"\ntoken-env = \"FROM_FILE\"\n")
-	t.Setenv("RDK_PORTAL", "from-env:2")
+	t.Setenv("RBG_PORTAL", "from-env:2")
 
 	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
 	flags.String("portal", "", "")
@@ -185,9 +188,30 @@ func TestLoadExpandsVariables(t *testing.T) {
 //
 //nolint:paralleltest // the config loader reads the process environment, which is global.
 func TestLoadRejectsUnsetVariable(t *testing.T) {
-	withFile(t, "portal = \"p:1\"\n\n[[repos]]\npath = \"${RDK_TEST_UNSET}/work\"\n")
+	withFile(t, "portal = \"p:1\"\n\n[[repos]]\npath = \"${RBG_TEST_UNSET}/work\"\n")
 	if _, err := Load(pflag.NewFlagSet("test", pflag.ContinueOnError)); !errors.Is(err, ErrUnsetVariable) {
 		t.Fatalf("Load = %v, want ErrUnsetVariable", err)
+	}
+}
+
+func TestLoadLegacyRDKEnvFallback(t *testing.T) {
+	withFile(t, "")
+	t.Setenv("RDK_PORTAL", "legacy-env:9090")
+	t.Setenv("RDK_TIMEOUT", "12s")
+	cfg, err := Load(pflag.NewFlagSet("test", pflag.ContinueOnError))
+	if err != nil {
+		t.Fatalf("Load legacy env: %v", err)
+	}
+	if cfg.Portal != "legacy-env:9090" || cfg.Timeout != 12*time.Second {
+		t.Fatalf("legacy env got %q / %s", cfg.Portal, cfg.Timeout)
+	}
+	t.Setenv("RBG_PORTAL", "rbg-env:9090")
+	cfg, err = Load(pflag.NewFlagSet("test", pflag.ContinueOnError))
+	if err != nil {
+		t.Fatalf("Load RBG_PORTAL override: %v", err)
+	}
+	if cfg.Portal != "rbg-env:9090" {
+		t.Fatalf("portal = %q, want RBG_PORTAL to override RDK_PORTAL", cfg.Portal)
 	}
 }
 

@@ -1,4 +1,4 @@
-module go.ralva.dev/autobacklog
+module go.ralva.dev/ralvabacklog
 
 go 1.27.4
 

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -15,10 +15,10 @@ import (
 	"github.com/fsnotify/fsnotify"
 	"github.com/spf13/cobra"
 
-	"go.ralva.dev/autobacklog/backlog"
-	"go.ralva.dev/autobacklog/gitdates"
-	"go.ralva.dev/autobacklog/internal/config"
-	"go.ralva.dev/autobacklog/internal/pushstate"
+	"go.ralva.dev/ralvabacklog/backlog"
+	"go.ralva.dev/ralvabacklog/gitdates"
+	"go.ralva.dev/ralvabacklog/internal/config"
+	"go.ralva.dev/ralvabacklog/internal/pushstate"
 )
 
 const (
@@ -415,7 +415,7 @@ func (w *fsWatcher) forward() {
 			}
 			// fsnotify reports a full queue here: events were dropped, not lost
 			// for good, so say so and let the next change arrive.
-			fmt.Fprintf(os.Stderr, "rdk: warning: watch: %v\n", err)
+			fmt.Fprintf(os.Stderr, "rbg: warning: watch: %v\n", err)
 		}
 	}
 }

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -44,17 +44,17 @@ func newRoot(t *testing.T) string {
 	return root
 }
 
-// rdk runs the CLI and returns the exit code and what it wrote.
-func rdk(t *testing.T, args ...string) (code int, stdout, stderr string) {
+// rbgRun runs the CLI and returns the exit code and what it wrote.
+func rbgRun(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	code = run(args, &out, &errOut)
+	code = Run(args, &out, &errOut)
 	return code, out.String(), errOut.String()
 }
 
 func TestAddAndListAsJSON(t *testing.T) {
 	root := newRoot(t)
-	code, out, errOut := rdk(
+	code, out, errOut := rbgRun(
 		t,
 		"add",
 		"Export backlog to JSON",
@@ -81,7 +81,7 @@ func TestAddAndListAsJSON(t *testing.T) {
 		t.Fatalf("unexpected item: %+v", created)
 	}
 
-	code, out, _ = rdk(t, "list", "--root", root, "--output", "json")
+	code, out, _ = rbgRun(t, "list", "--root", root, "--output", "json")
 	if code != exitOK {
 		t.Fatalf("list exit = %d", code)
 	}
@@ -109,7 +109,7 @@ func TestExitCodes(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if code, _, _ := rdk(t, tc.args...); code != tc.want {
+			if code, _, _ := rbgRun(t, tc.args...); code != tc.want {
 				t.Fatalf("exit = %d, want %d", code, tc.want)
 			}
 		})
@@ -117,19 +117,33 @@ func TestExitCodes(t *testing.T) {
 }
 
 func TestVersionFlag(t *testing.T) {
-	code, out, errOut := rdk(t, "--version")
+	code, out, errOut := rbgRun(t, "--version")
 	if code != exitOK {
 		t.Fatalf("--version exit = %d, stderr = %s", code, errOut)
 	}
-	const prefix = "rdk "
+	const prefix = "rbg "
 	if !strings.HasPrefix(out, prefix) || strings.TrimSpace(out) == strings.TrimSpace(prefix) {
 		t.Fatalf("--version output = %q", out)
 	}
 }
 
+func TestRunShimWarnsAndRuns(t *testing.T) {
+	var out, errOut bytes.Buffer
+	code := RunShim([]string{"--version"}, &out, &errOut)
+	if code != exitOK {
+		t.Fatalf("shim --version exit = %d, stderr = %s", code, errOut.String())
+	}
+	if !strings.Contains(errOut.String(), "deprecated, use rbg instead") {
+		t.Fatalf("shim stderr = %q, want deprecation warning", errOut.String())
+	}
+	if !strings.HasPrefix(out.String(), "rbg ") {
+		t.Fatalf("shim stdout = %q, want rbg version", out.String())
+	}
+}
+
 func TestTransitionConflictAndCheck(t *testing.T) {
 	root := newRoot(t)
-	code, out, _ := rdk(t, "add", "First", "--section", "api", "--root", root, "--output", "json")
+	code, out, _ := rbgRun(t, "add", "First", "--section", "api", "--root", root, "--output", "json")
 	if code != exitOK {
 		t.Fatalf("add exit = %d", code)
 	}
@@ -138,35 +152,35 @@ func TestTransitionConflictAndCheck(t *testing.T) {
 		t.Fatalf("add output has no id: %s (%s)", out, errStr)
 	}
 
-	if code, _, _ := rdk(t, "start", id, "--root", root); code != exitOK {
+	if code, _, _ := rbgRun(t, "start", id, "--root", root); code != exitOK {
 		t.Fatalf("first start exit = %d", code)
 	}
-	if code, _, _ := rdk(t, "start", id, "--root", root); code != exitConflict {
+	if code, _, _ := rbgRun(t, "start", id, "--root", root); code != exitConflict {
 		t.Fatalf("second start exit = %d, want %d", code, exitConflict)
 	}
-	if code, _, _ := rdk(t, "check", "--root", root); code != exitOK {
+	if code, _, _ := rbgRun(t, "check", "--root", root); code != exitOK {
 		t.Fatalf("check on a valid root exit = %d", code)
 	}
 
 	if err := os.WriteFile(filepath.Join(root, "notes.md"), []byte("stray"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, _ := rdk(t, "check", "--root", root); code != exitInvalid {
+	if code, _, _ := rbgRun(t, "check", "--root", root); code != exitInvalid {
 		t.Fatalf("check with a stray file exit = %d, want %d", code, exitInvalid)
 	}
 }
 
 func TestSetChangesFields(t *testing.T) {
 	root := newRoot(t)
-	_, out, _ := rdk(t, "add", "First", "--section", "api", "--root", root, "--output", "json")
+	_, out, _ := rbgRun(t, "add", "First", "--section", "api", "--root", root, "--output", "json")
 	id, errStr, ok := strings.Cut(strings.Split(out, `"id": "`)[1], `"`)
 	if !ok {
 		t.Fatalf("add output has no id: %s (%s)", out, errStr)
 	}
-	if code, _, errOut := rdk(t, "set", id, "--priority", "p0", "--section", "ui", "--root", root); code != exitOK {
+	if code, _, errOut := rbgRun(t, "set", id, "--priority", "p0", "--section", "ui", "--root", root); code != exitOK {
 		t.Fatalf("set exit = %d: %s", code, errOut)
 	}
-	if code, _, _ := rdk(t, "set", id, "--section", "nope", "--root", root); code != exitInvalid {
+	if code, _, _ := rbgRun(t, "set", id, "--section", "nope", "--root", root); code != exitInvalid {
 		t.Fatalf("set with unknown section exit = %d, want %d", code, exitInvalid)
 	}
 }
@@ -181,31 +195,31 @@ func TestMigrateDryRunThenWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if code, _, _ := rdk(t, "migrate", list, "--dry-run", "--root", root); code != exitOK {
+	if code, _, _ := rbgRun(t, "migrate", list, "--dry-run", "--root", root); code != exitOK {
 		t.Fatalf("dry run exit = %d", code)
 	}
 	if _, err := os.Stat(filepath.Join(root, "project.md")); err == nil {
 		t.Fatal("dry run wrote project.md")
 	}
 
-	if code, _, errOut := rdk(t, "migrate", list, "--project", "bus", "--root", root); code != exitOK {
+	if code, _, errOut := rbgRun(t, "migrate", list, "--project", "bus", "--root", root); code != exitOK {
 		t.Fatalf("migrate exit = %d: %s", code, errOut)
 	}
-	if code, _, _ := rdk(t, "check", "--root", root); code != exitOK {
+	if code, _, _ := rbgRun(t, "check", "--root", root); code != exitOK {
 		t.Fatalf("migrated root does not check: exit %d", code)
 	}
-	if code, _, _ := rdk(t, "migrate", list, "--root", root); code != exitConflict {
+	if code, _, _ := rbgRun(t, "migrate", list, "--root", root); code != exitConflict {
 		t.Fatalf("second migrate exit = %d, want %d", code, exitConflict)
 	}
 }
 
 func TestCommitOutsideRepoIsUnavailable(t *testing.T) {
 	root := newRoot(t)
-	code, _, errOut := rdk(t, "add", "First", "--section", "api", "--commit", "--root", root)
+	code, _, errOut := rbgRun(t, "add", "First", "--section", "api", "--commit", "--root", root)
 	if code != exitUnavailable {
 		t.Fatalf("exit = %d, want %d (stderr %s)", code, exitUnavailable, errOut)
 	}
-	if items, _, _ := rdk(t, "list", "--root", root); items != exitOK {
+	if items, _, _ := rbgRun(t, "list", "--root", root); items != exitOK {
 		t.Fatal("the change itself should still be on disk")
 	}
 }
@@ -233,7 +247,7 @@ func TestCommitInRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if code, _, errOut := rdk(t, "add", "First", "--section", "api", "--commit", "--root", root); code != exitOK {
+	if code, _, errOut := rbgRun(t, "add", "First", "--section", "api", "--commit", "--root", root); code != exitOK {
 		t.Fatalf("add --commit exit = %d: %s", code, errOut)
 	}
 	head, err := repo.Head()
@@ -281,7 +295,8 @@ func TestCommitRefusesOtherStagedFiles(t *testing.T) {
 		[]byte("---\nslug: ralvadeck\nname: Ralvadeck\nsections: [api]\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, _ := rdk(t, "add", "First", "--section", "api", "--commit", "--root", root); code != exitUnavailable {
+	code, _, _ := rbgRun(t, "add", "First", "--section", "api", "--commit", "--root", root)
+	if code != exitUnavailable {
 		t.Fatalf("exit = %d, want %d when other files are staged", code, exitUnavailable)
 	}
 }

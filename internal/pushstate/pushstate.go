@@ -1,5 +1,5 @@
 // Package pushstate remembers the fingerprint of the last successful push per
-// portal and project, so `rdk push --dry-run` can say what changed without
+// portal and project, so `rbg push --dry-run` can say what changed without
 // dialing. It is a cache, not a source of truth: a missing entry costs an
 // "unknown", never a wrong answer.
 package pushstate
@@ -22,8 +22,8 @@ const (
 	dirPerm = 0o700
 	// filePerm is enough for the process that owns the cache.
 	filePerm = 0o600
-	// appDir is the rdk subdirectory of the XDG state directory.
-	appDir = "rdk"
+	// appDir is the rbg subdirectory of the XDG state directory.
+	appDir = "rbg"
 	// pushDir holds one file per portal and project.
 	pushDir = "push"
 	// defaultState is the XDG fallback below $HOME.
@@ -48,8 +48,8 @@ func Open(dir string) (*Store, error) {
 	return &Store{dir: dir}, nil
 }
 
-// DefaultDir is $XDG_STATE_HOME/rdk/push, falling back to
-// $HOME/.local/state/rdk/push. A relative XDG_STATE_HOME is ignored, as the
+// DefaultDir is $XDG_STATE_HOME/rbg/push, falling back to
+// $HOME/.local/state/rbg/push. A relative XDG_STATE_HOME is ignored, as the
 // specification requires.
 func DefaultDir() (string, error) {
 	if state := os.Getenv("XDG_STATE_HOME"); filepath.IsAbs(state) {

@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"errors"
@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"go.ralva.dev/lib/term/output"
 
-	"go.ralva.dev/autobacklog/backlog"
+	"go.ralva.dev/ralvabacklog/backlog"
 )
 
 // itemTable renders items as rows for the table output.

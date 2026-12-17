@@ -16,7 +16,7 @@ const (
 	reasonUnavailable  = "unavailable"
 )
 
-// Classify maps a portal failure to the house error vocabulary, so rdk's exit
+// Classify maps a portal failure to the house error vocabulary, so rbg's exit
 // codes work without the CLI knowing gRPC. A refused token is unauthenticated,
 // anything the same request could survive is unavailable, and an error with no
 // status at all stays unknown and exits as an internal failure.

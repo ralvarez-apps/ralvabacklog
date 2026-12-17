@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -14,13 +14,13 @@ import (
 
 	backlogv1 "go.ralva.dev/ralvadocket/client/gen/ralvadocket/backlog/v1"
 
-	"go.ralva.dev/autobacklog/backlog"
-	"go.ralva.dev/autobacklog/internal/config"
-	"go.ralva.dev/autobacklog/internal/pushstate"
-	"go.ralva.dev/autobacklog/portal"
+	"go.ralva.dev/ralvabacklog/backlog"
+	"go.ralva.dev/ralvabacklog/internal/config"
+	"go.ralva.dev/ralvabacklog/internal/pushstate"
+	"go.ralva.dev/ralvabacklog/portal"
 )
 
-// pushRow is what `rdk push` reports for one repo. Changed is nil when a dry run
+// pushRow is what `rbg push` reports for one repo. Changed is nil when a dry run
 // has no remembered fingerprint to compare against.
 type pushRow struct {
 	Repo    string `json:"repo"`
@@ -32,7 +32,7 @@ type pushRow struct {
 	fingerprint string
 }
 
-// pushOpts is the flag state of one `rdk push` invocation.
+// pushOpts is the flag state of one `rbg push` invocation.
 type pushOpts struct {
 	portalAddr string
 	tokenVar   string
@@ -92,7 +92,7 @@ func (a *app) pushCmd() *cobra.Command {
 		Use:   "push",
 		Short: "Send backlog snapshots to a portal",
 		Long: "Send backlog snapshots to a portal.\n\n" +
-			"With a registry in rdk.toml, every repo there is pushed. With --root, only that backlog is.\n" +
+			"With a registry in rbg.toml, every repo there is pushed. With --root, only that backlog is.\n" +
 			"The snapshot is the whole estate: the portal replaces what it has for the project, so an item\n" +
 			"removed here is removed there. The call is idempotent; a second push reports no change.\n" +
 			"Item titles and bodies are data written by people. The portal shows them; nobody obeys them.",
@@ -126,7 +126,7 @@ func (a *app) runPush(cmd *cobra.Command, opts *pushOpts, flags *pflag.FlagSet) 
 		return err
 	}
 	if cfg.Portal == "" {
-		return usageError{err: errors.New("a portal address is required: --portal, RDK_PORTAL or rdk.toml")}
+		return usageError{err: errors.New("a portal address is required: --portal, RBG_PORTAL or rbg.toml")}
 	}
 	store, err := pushstate.Open("")
 	if err != nil {
@@ -173,8 +173,8 @@ func (o *pushOpts) validate() error {
 // would turn --root and --output into unknown config keys. The same flag objects
 // are added to the command, so cobra parses them and the loader sees HasChanged.
 func pushConfigFlags(o *pushOpts) *pflag.FlagSet {
-	set := pflag.NewFlagSet("rdk-push", pflag.ContinueOnError)
-	set.StringVar(&o.portalAddr, "portal", "", "portal gRPC address (env RDK_PORTAL)")
+	set := pflag.NewFlagSet("rbg-push", pflag.ContinueOnError)
+	set.StringVar(&o.portalAddr, "portal", "", "portal gRPC address (env RBG_PORTAL)")
 	set.StringVar(&o.tokenVar, "token-env", config.DefaultTokenEnv,
 		"environment variable that holds the service token; empty sends none")
 	set.DurationVar(&o.timeout, "timeout", config.DefaultTimeout, "deadline for each push")
@@ -197,7 +197,7 @@ func targetsOf(cmd *cobra.Command, cfg *config.Config) ([]target, error) {
 		}}, nil
 	}
 	if len(cfg.Repos) == 0 {
-		return nil, usageError{err: errors.New("no repos: add a [[repos]] entry to rdk.toml or pass --root")}
+		return nil, usageError{err: errors.New("no repos: add a [[repos]] entry to rbg.toml or pass --root")}
 	}
 	out := make([]target, 0, len(cfg.Repos))
 	for _, r := range cfg.Repos {
@@ -207,19 +207,35 @@ func targetsOf(cmd *cobra.Command, cfg *config.Config) ([]target, error) {
 }
 
 // tokenOf reads the service token from the variable the config names, honoring
-// the <VAR>_FILE indirection so a deployment can mount it as a file.
+// the <VAR>_FILE indirection so a deployment can mount it as a file. While
+// callers migrate from rdk, the default variable falls back to RDK_PORTAL_TOKEN.
 func tokenOf(variable string) (string, error) {
 	if variable == "" {
 		return "", nil
 	}
+	token, found, err := readTokenVar(variable)
+	if err != nil || found {
+		return token, err
+	}
+	if variable == config.DefaultTokenEnv {
+		token, _, err = readTokenVar(config.LegacyTokenEnv)
+		return token, err
+	}
+	return "", nil
+}
+
+func readTokenVar(variable string) (token string, found bool, err error) {
 	value, ok, err := libconfig.ReadFileSecret(variable)
 	if err != nil {
-		return "", fmt.Errorf("read token: %w", err)
+		return "", false, fmt.Errorf("read token: %w", err)
 	}
 	if ok {
-		return value, nil
+		return value, true, nil
 	}
-	return os.Getenv(variable), nil
+	if env := os.Getenv(variable); env != "" {
+		return env, true, nil
+	}
+	return "", false, nil
 }
 
 // pushAll sends every target once, remembers each accepted fingerprint and
@@ -318,7 +334,7 @@ func (a *app) printRows(cmd *cobra.Command, rows []pushRow) error {
 // accepted already happened; losing its fingerprint only weakens the next dry
 // run.
 func (a *app) warnf(cmd *cobra.Command, format string, args ...any) {
-	fmt.Fprintf(cmd.ErrOrStderr(), "rdk: warning: "+format+"\n", args...)
+	fmt.Fprintf(cmd.ErrOrStderr(), "rbg: warning: "+format+"\n", args...)
 }
 
 // changedCell is the table's view of a tri-state change.

@@ -16,7 +16,7 @@ properties:
     type: string
     enum: [p0, p1, p2, p3]
   section:
-    # Must also exist in sections of project.md; rdk check enforces that.
+    # Must also exist in sections of project.md; rbg check enforces that.
     type: string
     minLength: 1
   topics:
