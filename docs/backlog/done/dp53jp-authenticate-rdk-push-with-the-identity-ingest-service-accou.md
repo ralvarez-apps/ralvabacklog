@@ -17,3 +17,5 @@ Scope:
 - Verify `rbg push` against the deployed portal: first push updates the snapshot, second push reports no change.
 
 Done when `rbg push` authenticates to the identity-gated portal with the documented service-account credential and a rotation is exercised.
+
+Status (2026-12-17, done): added `TokenSource` and `client.NewClientCredentialsSource` to `go.ralva.dev/ralvadocket/client` (tag `client/v0.1.1`); `ralvabacklog` consumes it, reading `identity-url` and `RBG_IDENTITY_CLIENT_ID(_FILE)` / `RBG_IDENTITY_CLIENT_SECRET(_FILE)`, and its systemd unit uses `LoadCredential` for both files. Portal `v0.1.0-rc.7` verifies service-account tokens live through identity `AuthenticateCaller` and authorizes generic account-id grants (`PORTAL_SERVICE_ACCOUNT_GRANTS`). Live: dedicated `rbg-ingest` service account (`01a28638-b51b-7dea-9d52-8ef544c18fda`) pushed `ralvabacklog` first `CHANGED yes` then `CHANGED no`; rotated its secret, old secret returned 401 from identity, updated credential file kept pushing (`CHANGED no`).
