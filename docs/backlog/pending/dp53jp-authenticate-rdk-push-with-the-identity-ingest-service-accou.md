@@ -8,7 +8,6 @@ topics:
     - ops
 related:
     - ralvadocket#b2p2w7
-    - autoreports#9njhew
 ---
 The portal now validates identity JWTs and requires the `backlog.ingest` permission on `PUT /v1/projects/{slug}/snapshot` and `BacklogIngestService`, but `rbg push` still sends a static bearer from `RBG_PORTAL_TOKEN` and the guide assumes a service token. Against the current portal that token is rejected, so the live push path is unverified.
 

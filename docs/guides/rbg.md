@@ -81,7 +81,7 @@ token-env = "RBG_PORTAL_TOKEN"
 timeout = "30s"
 
 [[repos]]
-path = "~/Dev/active/projects/ralvarez-apps/autobacklog"
+path = "~/Dev/active/projects/ralvarez-apps/ralvabacklog"
 
 [[repos]]
 path = "~/Dev/active/projects/acme"

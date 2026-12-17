@@ -18,8 +18,5 @@ bin/rbg mcp --root docs/backlog --read-only # the local MCP server, read tools o
 
 ## Where this fits
 
-- `ralvadocket`: the generic self-hosted app (a Backlog module and a Reports module). It never reads files or git.
-- `ralvabacklog` (this repo, formerly `autobacklog`): the file adapter. It reads and writes the backlogs in git and pushes snapshots to the portal.
-- `autoreports`: the personal pipeline around the Reports module and a DevTrack timesheet.
-
-The design and the phased plan for the three repos live in `ralvarez-apps/autoreports`: `docs/designs/2026-11-04-ralvadocket-unification.md` and `docs/plans/2026-11-04-ralvadocket-split-plan.md`.
+- `ralvabacklog` (this repo, formerly `autobacklog`): the file adapter. It reads and writes the backlogs in git and pushes snapshots to the portal (`rbg`, local stdio `rbg mcp`, `rbg push`).
+- `ralvadocket`: the generic self-hosted portal receiving snapshots over `go.ralva.dev/ralvadocket/client`. It never reads local files or git.

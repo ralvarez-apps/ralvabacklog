@@ -3,10 +3,7 @@
 `rbg` and its library: the file adapter for per-item Markdown backlogs kept in git. It reads and writes
 `docs/backlog/<state>/<id>-<slug>.md` through one write path, serves the backlog to agents over a local MCP
 server, and (planned) pushes a snapshot of each project to a `ralvadocket` portal. One Go module at the root.
-Out of scope: any server, web UI, mockups, database, reports, collectors or DevTrack. Those live in
-`ralvadocket` and `autoreports`; a mockup or a web screen is a `ralvadocket` concern even when it shows this
-backlog. The split is designed in `ralvarez-apps/autoreports` (`docs/designs/2026-11-04-ralvadocket-unification.md`,
-`docs/plans/2026-11-04-ralvadocket-split-plan.md`).
+Out of scope: any server, web UI, mockups, database, or external reporting tools. Those live outside this repository; a portal or web screen is a `ralvadocket` concern even when it shows this backlog.
 
 ## Commands
 
