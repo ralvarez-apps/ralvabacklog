@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	portalclient "go.ralva.dev/ralvadocket/client"
 	backlogv1 "go.ralva.dev/ralvadocket/client/gen/ralvadocket/backlog/v1"
 
 	"go.ralva.dev/ralvabacklog/internal/config"
@@ -59,7 +60,7 @@ func (f *fakePusher) requests() []*backlogv1.PushSnapshotRequest {
 
 // fakeDial is the transport a test injects.
 func fakeDial(f *fakePusher) dialer {
-	return func(_, _ string) (pusher, error) { return f, nil }
+	return func(_ string, _ portalclient.TokenSource) (pusher, error) { return f, nil }
 }
 
 // isolateConfig keeps the test off the user's rbg.toml and push state.
@@ -72,6 +73,11 @@ func isolateConfig(t *testing.T) {
 	t.Setenv("RDK_PORTAL", "")
 	t.Setenv("RBG_TIMEOUT", "")
 	t.Setenv("RDK_TIMEOUT", "")
+	t.Setenv("RBG_IDENTITY_URL", "http://identity.test")
+	t.Setenv("RBG_IDENTITY_CLIENT_ID", "test-id")
+	t.Setenv("RBG_IDENTITY_CLIENT_ID_FILE", "")
+	t.Setenv("RBG_IDENTITY_CLIENT_SECRET", "test-secret")
+	t.Setenv("RBG_IDENTITY_CLIENT_SECRET_FILE", "")
 }
 
 // rbgWith runs the CLI with a test transport.
@@ -204,7 +210,7 @@ func TestPushDryRunDoesNotDial(t *testing.T) {
 	if code, _, errOut := rbgRun(t, "add", "First", "--section", "api", "--root", root); code != exitOK {
 		t.Fatalf("add exit = %d, %s", code, errOut)
 	}
-	noDial := func(_, _ string) (pusher, error) {
+	noDial := func(_ string, _ portalclient.TokenSource) (pusher, error) {
 		t.Error("dry run dialed the portal")
 		return nil, errors.New("dialed")
 	}
@@ -233,7 +239,7 @@ func TestPushDryRunComparesTheLastPush(t *testing.T) {
 		"push", "--portal", "portal.test:443", "--root", root); code != exitOK {
 		t.Fatalf("push exit = %d, stderr = %s", code, errOut)
 	}
-	noDial := func(_, _ string) (pusher, error) {
+	noDial := func(_ string, _ portalclient.TokenSource) (pusher, error) {
 		t.Error("dry run dialed the portal")
 		return nil, errors.New("dialed")
 	}
@@ -353,24 +359,14 @@ func TestPushWatchMissingRoot(t *testing.T) {
 	}
 }
 
-func TestTokenFallbackToLegacyEnv(t *testing.T) {
-	t.Setenv("RBG_PORTAL_TOKEN", "")
-	t.Setenv("RBG_PORTAL_TOKEN_FILE", "")
-	t.Setenv("RDK_PORTAL_TOKEN", "legacy-tok")
-	t.Setenv("RDK_PORTAL_TOKEN_FILE", "")
-	tok, err := tokenOf(config.DefaultTokenEnv)
-	if err != nil {
-		t.Fatalf("tokenOf legacy: %v", err)
-	}
-	if tok != "legacy-tok" {
-		t.Fatalf("token = %q, want legacy-tok", tok)
-	}
-	t.Setenv("RBG_PORTAL_TOKEN", "rbg-tok")
-	tok, err = tokenOf(config.DefaultTokenEnv)
-	if err != nil {
-		t.Fatalf("tokenOf primary: %v", err)
-	}
-	if tok != "rbg-tok" {
-		t.Fatalf("token = %q, want rbg-tok", tok)
+func TestIdentityTokenSourceRequiresCredentials(t *testing.T) {
+	t.Setenv("RBG_IDENTITY_URL", "http://identity.test")
+	t.Setenv("RBG_IDENTITY_CLIENT_ID", "")
+	t.Setenv("RBG_IDENTITY_CLIENT_ID_FILE", "")
+	t.Setenv("RBG_IDENTITY_CLIENT_SECRET", "")
+	t.Setenv("RBG_IDENTITY_CLIENT_SECRET_FILE", "")
+	_, err := identityTokenSource(&config.Config{IdentityURL: "http://identity.test"})
+	if err == nil {
+		t.Fatal("missing identity credentials accepted")
 	}
 }

@@ -22,8 +22,12 @@ type Client struct {
 // portal's client needs, so a caller can add TLS, a dialer or its own
 // interceptors.
 type Options struct {
-	// Token is the service token. Empty sends no credentials.
+	// Token is the static service token. Empty sends no credentials.
+	// Mutually exclusive with TokenSource.
 	Token string
+	// TokenSource mints or refreshes the identity bearer token per call.
+	// Mutually exclusive with Token.
+	TokenSource portalclient.TokenSource
 	// DialOptions are extra gRPC dial options.
 	DialOptions []grpc.DialOption
 }
@@ -32,6 +36,7 @@ type Options struct {
 func Dial(target string, opts Options) (*Client, error) {
 	conn, err := portalclient.Dial(target, portalclient.Options{
 		Token:       opts.Token,
+		TokenSource: opts.TokenSource,
 		DialOptions: opts.DialOptions,
 	})
 	if err != nil {

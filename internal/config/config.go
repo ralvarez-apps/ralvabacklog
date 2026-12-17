@@ -47,8 +47,14 @@ type Repo struct {
 type Config struct {
 	// Portal is the gRPC address of the portal.
 	Portal string `mapstructure:"portal"`
-	// TokenEnv names the environment variable that holds the service token.
-	TokenEnv string `mapstructure:"token-env"`
+	// IdentityURL is the identity service base URL used for the service
+	// account's client_credentials token.
+	IdentityURL string `mapstructure:"identity-url"`
+	// IdentityClientID and IdentityClientSecret are the service account's
+	// credentials. RBG_IDENTITY_CLIENT_ID / RBG_IDENTITY_CLIENT_SECRET and their
+	// _FILE indirections override or fill them.
+	IdentityClientID     string `mapstructure:"identity-client-id"`
+	IdentityClientSecret string `mapstructure:"identity-client-secret"`
 	// Timeout bounds one push, dial included.
 	Timeout time.Duration `mapstructure:"timeout"`
 	// Repos is the registry, in file order.
@@ -58,12 +64,8 @@ type Config struct {
 const (
 	// service is the config file name and the suffix of CONFIG_FILE_<service>.
 	service = "rbg"
-	// DefaultTokenEnv is the environment variable that holds the service token
-	// unless the file names another one.
-	DefaultTokenEnv = "RBG_PORTAL_TOKEN"
-	// LegacyTokenEnv is the deprecated fallback environment variable for the
-	// service token during the rdk -> rbg transition.
-	LegacyTokenEnv = "RDK_PORTAL_TOKEN"
+	// DefaultIdentityURL is the homelab identity base URL.
+	DefaultIdentityURL = "http://ralvapass.localhost"
 	// DefaultTimeout bounds one push, dial included.
 	DefaultTimeout = 30 * time.Second
 	// DefaultRoot is the backlog root inside every repo in the registry.
@@ -92,18 +94,26 @@ func Load(flags *pflag.FlagSet) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}
+	if err := libconfig.ResolveFileSecrets("RBG_IDENTITY_CLIENT_ID", "RBG_IDENTITY_CLIENT_SECRET"); err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
 	cfg, err := viperconfig.Load(viperconfig.Options[Config]{
 		Service: service,
 		Dirs:    []string{dir},
 		Defaults: map[string]any{
-			"portal":    "",
-			"token-env": DefaultTokenEnv,
-			"timeout":   DefaultTimeout.String(),
-			"repos":     []Repo{},
+			"portal":                 "",
+			"identity-url":           DefaultIdentityURL,
+			"identity-client-id":     "",
+			"identity-client-secret": "",
+			"timeout":                DefaultTimeout.String(),
+			"repos":                  []Repo{},
 		},
 		Env: map[string]string{
-			"portal":  "RBG_PORTAL",
-			"timeout": "RBG_TIMEOUT",
+			"portal":                 "RBG_PORTAL",
+			"identity-url":           "RBG_IDENTITY_URL",
+			"identity-client-id":     "RBG_IDENTITY_CLIENT_ID",
+			"identity-client-secret": "RBG_IDENTITY_CLIENT_SECRET",
+			"timeout":                "RBG_TIMEOUT",
 		},
 		Flags: flags,
 	})

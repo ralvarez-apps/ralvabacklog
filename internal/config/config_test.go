@@ -23,6 +23,11 @@ func withFile(t *testing.T, body string) {
 	t.Setenv("RDK_PORTAL", "")
 	t.Setenv("RBG_TIMEOUT", "")
 	t.Setenv("RDK_TIMEOUT", "")
+	t.Setenv("RBG_IDENTITY_URL", "")
+	t.Setenv("RBG_IDENTITY_CLIENT_ID", "")
+	t.Setenv("RBG_IDENTITY_CLIENT_ID_FILE", "")
+	t.Setenv("RBG_IDENTITY_CLIENT_SECRET", "")
+	t.Setenv("RBG_IDENTITY_CLIENT_SECRET_FILE", "")
 	dir := filepath.Join(base, "rbg")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -38,7 +43,9 @@ func TestLoadFile(t *testing.T) {
 
 	withFile(t, `
 portal = "portal.example:9090"
-token-env = "RBG_TOKEN"
+identity-url = "https://identity.example"
+identity-client-id = "client-id"
+identity-client-secret = "client-secret"
 timeout = "5s"
 
 [[repos]]
@@ -53,8 +60,12 @@ visibility = "titles-only"
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.Portal != "portal.example:9090" || cfg.TokenEnv != "RBG_TOKEN" {
-		t.Errorf("portal/token = %q/%q", cfg.Portal, cfg.TokenEnv)
+	if cfg.Portal != "portal.example:9090" ||
+		cfg.IdentityURL != "https://identity.example" ||
+		cfg.IdentityClientID != "client-id" ||
+		cfg.IdentityClientSecret != "client-secret" {
+		t.Errorf("portal/identity = %q/%q/%q/%q",
+			cfg.Portal, cfg.IdentityURL, cfg.IdentityClientID, cfg.IdentityClientSecret)
 	}
 	if cfg.Timeout != 5*time.Second {
 		t.Errorf("timeout = %s, want 5s", cfg.Timeout)
@@ -110,12 +121,15 @@ func TestEmployerDefaultsVisibility(t *testing.T) {
 // overrides: that is the house loader's contract, asserted here because rbg
 // depends on it.
 func TestLoadPrecedence(t *testing.T) {
-	withFile(t, "portal = \"from-file:1\"\ntoken-env = \"FROM_FILE\"\n")
+	withFile(t, "portal = \"from-file:1\"\n"+
+		"identity-client-id = \"file-id\"\n"+
+		"identity-client-secret = \"file-secret\"\n")
 	t.Setenv("RBG_PORTAL", "from-env:2")
+	t.Setenv("RBG_IDENTITY_CLIENT_ID", "env-id")
 
 	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
 	flags.String("portal", "", "")
-	flags.String("token-env", DefaultTokenEnv, "")
+	flags.String("identity-url", "", "")
 	flags.Duration("timeout", DefaultTimeout, "")
 
 	cfg, err := Load(flags)
@@ -125,8 +139,11 @@ func TestLoadPrecedence(t *testing.T) {
 	if cfg.Portal != "from-env:2" {
 		t.Errorf("portal = %q, want the environment to beat the file", cfg.Portal)
 	}
-	if cfg.TokenEnv != "FROM_FILE" {
-		t.Errorf("token env = %q, want the file value", cfg.TokenEnv)
+	if cfg.IdentityClientID != "env-id" {
+		t.Errorf("client id = %q, want the environment to beat the file", cfg.IdentityClientID)
+	}
+	if cfg.IdentityClientSecret != "file-secret" {
+		t.Errorf("client secret = %q, want the file value", cfg.IdentityClientSecret)
 	}
 	if cfg.Timeout != DefaultTimeout {
 		t.Errorf("timeout = %s, want the default", cfg.Timeout)
@@ -135,7 +152,7 @@ func TestLoadPrecedence(t *testing.T) {
 	if err := flags.Set("portal", "from-flag:3"); err != nil {
 		t.Fatal(err)
 	}
-	if err := flags.Set("token-env", "FROM_FLAG"); err != nil {
+	if err := flags.Set("identity-url", "https://flag.example"); err != nil {
 		t.Fatal(err)
 	}
 	if err := flags.Set("timeout", "1s"); err != nil {
@@ -145,8 +162,8 @@ func TestLoadPrecedence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.Portal != "from-flag:3" || cfg.TokenEnv != "FROM_FLAG" || cfg.Timeout != time.Second {
-		t.Errorf("flags did not win: %q/%q/%s", cfg.Portal, cfg.TokenEnv, cfg.Timeout)
+	if cfg.Portal != "from-flag:3" || cfg.IdentityURL != "https://flag.example" || cfg.Timeout != time.Second {
+		t.Errorf("flags did not win: %q/%q/%s", cfg.Portal, cfg.IdentityURL, cfg.Timeout)
 	}
 }
 

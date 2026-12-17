@@ -66,10 +66,15 @@ every item with its state, path and git dates, and the HEAD commit they were rea
 what it holds for that project with the request, so an item deleted here disappears there.
 
 ```sh
-export RBG_PORTAL_TOKEN=...   # service token, never from a file in the repo
+export RBG_IDENTITY_CLIENT_ID_FILE=...      # service-account client id file
+export RBG_IDENTITY_CLIENT_SECRET_FILE=...  # service-account client secret file
 rbg push                      # every repo in rbg.toml
 rbg push --root docs/backlog  # or just this backlog, ignoring the registry
 ```
+
+`rbg push` authenticates to the portal with a short-lived identity access token minted through the
+`client_credentials` grant from the configured service account; it never sends a static portal token.
+`rbg` refreshes the token automatically before it expires.
 
 The client config is `rbg.toml`, in `$XDG_CONFIG_HOME/rbg` (or `~/.config/rbg`); `CONFIG_FILE_rbg` points
 at another file. The loader is the house one, so the precedence is flag > environment > file > default, and a
@@ -77,7 +82,9 @@ key it does not know fails instead of being ignored.
 
 ```toml
 portal = "portal.example:9090"
-token-env = "RBG_PORTAL_TOKEN"
+identity-url = "http://ralvapass.localhost"
+identity-client-id = "..."
+identity-client-secret = "..."
 timeout = "30s"
 
 [[repos]]
@@ -100,12 +107,15 @@ visibility = "titles-only"   # never sends a body
   `visibility = "full"` still sends bodies. The flag lives in this file and never leaves the laptop, so a
   push does not need the portal to decide what may leave it.
 - `visibility = "titles-only"` empties the body at the mapping, so it cannot leak.
-- `token-env` names the variable with the service token; `<VAR>_FILE` is honored, so systemd's
-  `LoadCredential=` works without putting the token in the environment.
+- `identity-url` is the identity service base URL (env `RBG_IDENTITY_URL`, default `http://ralvapass.localhost`);
+  the token endpoint is `<identity-url>/oauth/token`.
+- `identity-client-id` and `identity-client-secret` are the service account credentials. The environment
+  variables `RBG_IDENTITY_CLIENT_ID` / `RBG_IDENTITY_CLIENT_SECRET` and their `<VAR>_FILE` forms override
+  them, so systemd's `LoadCredential=` works without putting the secret in the environment or the file.
+  Rotate the service account secret in identity, replace the credential file, and the next token fetch uses it.
 
 - The call is idempotent: pushing the same estate twice reports `CHANGED no` the second time.
-- `--token-env` names the variable that holds the token (default `RBG_PORTAL_TOKEN`, with `RDK_PORTAL_TOKEN` fallback); pass
-  `--token-env ''` to send none, which only a portal started without one accepts.
+- `--identity-url` overrides `identity-url` for one run.
 - `--timeout` bounds the dial and the call together (default `30s`).
 - `--dry-run` builds each snapshot but never dials: the token is not read and the portal is not contacted.
   It compares the snapshot with the fingerprint this machine recorded for the last push of that portal and

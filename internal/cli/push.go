@@ -4,14 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
-	libconfig "go.ralva.dev/lib/config"
 	"go.ralva.dev/lib/term/output"
 
+	portalclient "go.ralva.dev/ralvadocket/client"
 	backlogv1 "go.ralva.dev/ralvadocket/client/gen/ralvadocket/backlog/v1"
 
 	"go.ralva.dev/ralvabacklog/backlog"
@@ -34,12 +34,12 @@ type pushRow struct {
 
 // pushOpts is the flag state of one `rbg push` invocation.
 type pushOpts struct {
-	portalAddr string
-	tokenVar   string
-	timeout    time.Duration
-	dryRun     bool
-	watch      bool
-	debounce   time.Duration
+	portalAddr  string
+	identityURL string
+	timeout     time.Duration
+	dryRun      bool
+	watch       bool
+	debounce    time.Duration
 }
 
 // target is one backlog to send: a registry entry, or the --root backlog.
@@ -66,11 +66,11 @@ var pushTable = output.Table[pushRow]{
 
 // dialer opens the transport to a portal. It is an interface-returning function
 // on purpose: the command needs Push and Close, and a test supplies both.
-type dialer func(target, token string) (pusher, error)
+type dialer func(target string, source portalclient.TokenSource) (pusher, error)
 
 // dialPortal is the production transport.
-func dialPortal(target, token string) (*portal.Client, error) {
-	client, err := portal.Dial(target, portal.Options{Token: token})
+func dialPortal(target string, source portalclient.TokenSource) (*portal.Client, error) {
+	client, err := portal.Dial(target, portal.Options{TokenSource: source})
 	if err != nil {
 		return nil, fmt.Errorf("dial portal: %w", err)
 	}
@@ -79,8 +79,10 @@ func dialPortal(target, token string) (*portal.Client, error) {
 
 // asDialer adapts the concrete client to the command's seam, so the production
 // path returns a concrete type and only the seam speaks an interface.
-func asDialer(dial func(string, string) (*portal.Client, error)) dialer {
-	return func(target, token string) (pusher, error) { return dial(target, token) }
+func asDialer(dial func(string, portalclient.TokenSource) (*portal.Client, error)) dialer {
+	return func(target string, source portalclient.TokenSource) (pusher, error) {
+		return dial(target, source)
+	}
 }
 
 func (a *app) pushCmd() *cobra.Command {
@@ -139,11 +141,11 @@ func (a *app) runPush(cmd *cobra.Command, opts *pushOpts, flags *pflag.FlagSet) 
 		}
 		return a.printRows(cmd, rows)
 	}
-	token, err := tokenOf(cfg.TokenEnv)
+	source, err := identityTokenSource(cfg)
 	if err != nil {
-		return err
+		return usageError{err: err}
 	}
-	client, err := a.dial(cfg.Portal, token)
+	client, err := a.dial(cfg.Portal, source)
 	if err != nil {
 		return fmt.Errorf("push: %w", portal.Classify(err))
 	}
@@ -175,8 +177,7 @@ func (o *pushOpts) validate() error {
 func pushConfigFlags(o *pushOpts) *pflag.FlagSet {
 	set := pflag.NewFlagSet("rbg-push", pflag.ContinueOnError)
 	set.StringVar(&o.portalAddr, "portal", "", "portal gRPC address (env RBG_PORTAL)")
-	set.StringVar(&o.tokenVar, "token-env", config.DefaultTokenEnv,
-		"environment variable that holds the service token; empty sends none")
+	set.StringVar(&o.identityURL, "identity-url", "", "identity service base URL (env RBG_IDENTITY_URL)")
 	set.DurationVar(&o.timeout, "timeout", config.DefaultTimeout, "deadline for each push")
 	return set
 }
@@ -206,36 +207,34 @@ func targetsOf(cmd *cobra.Command, cfg *config.Config) ([]target, error) {
 	return out, nil
 }
 
-// tokenOf reads the service token from the variable the config names, honoring
-// the <VAR>_FILE indirection so a deployment can mount it as a file. While
-// callers migrate from rdk, the default variable falls back to RDK_PORTAL_TOKEN.
-func tokenOf(variable string) (string, error) {
-	if variable == "" {
-		return "", nil
+// identityTokenSource builds the portal's bearer token source from the
+// configured identity service account. The token is cached and refreshed by the
+// client module; no permanent static secret is sent.
+//
+//nolint:ireturn // returns the client module's token source interface
+func identityTokenSource(cfg *config.Config) (portalclient.TokenSource, error) {
+	clientID := strings.TrimSpace(cfg.IdentityClientID)
+	clientSecret := strings.TrimSpace(cfg.IdentityClientSecret)
+	if clientID == "" || clientSecret == "" {
+		return nil, errors.New(
+			"identity service-account credentials are required: set identity-client-id/secret " +
+				"or RBG_IDENTITY_CLIENT_ID/_FILE and RBG_IDENTITY_CLIENT_SECRET/_FILE",
+		)
 	}
-	token, found, err := readTokenVar(variable)
-	if err != nil || found {
-		return token, err
+	baseURL := strings.TrimRight(strings.TrimSpace(cfg.IdentityURL), "/")
+	if baseURL == "" {
+		return nil, errors.New("identity-url is required: set identity-url or RBG_IDENTITY_URL")
 	}
-	if variable == config.DefaultTokenEnv {
-		token, _, err = readTokenVar(config.LegacyTokenEnv)
-		return token, err
-	}
-	return "", nil
-}
-
-func readTokenVar(variable string) (token string, found bool, err error) {
-	value, ok, err := libconfig.ReadFileSecret(variable)
+	source, err := portalclient.NewClientCredentialsSource(portalclient.ClientCredentialsConfig{
+		TokenURL:     baseURL + "/oauth/token",
+		ClientID:     clientID,
+		ClientSecret: clientSecret,
+	})
 	if err != nil {
-		return "", false, fmt.Errorf("read token: %w", err)
+		return nil, fmt.Errorf("identity token source: %w", err)
 	}
-	if ok {
-		return value, true, nil
-	}
-	if env := os.Getenv(variable); env != "" {
-		return env, true, nil
-	}
-	return "", false, nil
+
+	return source, nil
 }
 
 // pushAll sends every target once, remembers each accepted fingerprint and

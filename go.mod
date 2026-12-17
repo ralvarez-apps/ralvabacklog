@@ -14,7 +14,7 @@ require (
 	go.ralva.dev/lib/fileio v0.2.0
 	go.ralva.dev/lib/mcpserver v0.18.0
 	go.ralva.dev/lib/term v0.74.1
-	go.ralva.dev/ralvadocket/client v0.1.0
+	go.ralva.dev/ralvadocket/client v0.1.1
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261214173527-5f09e1c32006
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
@@ -24,6 +24,9 @@ require (
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20261204210525-474a40234d2e.2 // indirect
 	cel.dev/expr v0.25.3 // indirect
+	connectrpc.com/connect v1.21.1 // indirect
+	connectrpc.com/grpchealth v1.5.0 // indirect
+	connectrpc.com/grpcreflect v1.3.1 // indirect
 	dario.cat/mergo v1.0.2 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
@@ -110,6 +113,7 @@ require (
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	go.ralva.dev/lib/lifecycle v0.7.0 // indirect
 	go.ralva.dev/lib/resilience v0.5.1 // indirect
+	go.ralva.dev/lib/rpc/connectrpc v0.5.1 // indirect
 	go.uber.org/atomic v1.11.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.27.0 // indirect

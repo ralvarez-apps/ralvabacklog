@@ -9,9 +9,12 @@ Type=oneshot
 WorkingDirectory=%h
 # Pin the registry: a service manager may start with a different XDG environment.
 Environment=CONFIG_FILE_rbg=%h/.config/rbg/rbg.toml
-# Stage the token in a private credentials directory, then point rbg's <VAR>_FILE
-# indirection at it. The token never enters the environment or the unit file.
-LoadCredential=portal-token:%h/.config/rbg/portal-token
-Environment=RBG_PORTAL_TOKEN_FILE=%d/portal-token
+Environment=RBG_IDENTITY_URL=http://ralvapass.localhost
+# Stage the identity service-account credentials in a private credentials directory,
+# then point rbg's <VAR>_FILE indirection at them. No static portal token is sent.
+LoadCredential=identity-client-id:%h/.config/rbg/identity-client-id
+LoadCredential=identity-client-secret:%h/.config/rbg/identity-client-secret
+Environment=RBG_IDENTITY_CLIENT_ID_FILE=%d/identity-client-id
+Environment=RBG_IDENTITY_CLIENT_SECRET_FILE=%d/identity-client-secret
 # Adjust to where `task install` put the binary (go env GOBIN).
 ExecStart=%h/go/bin/rbg push

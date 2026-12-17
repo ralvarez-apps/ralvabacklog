@@ -59,23 +59,30 @@ shows it.
 - `After=network-online.target` delays the first run until the network is up;
   `RandomizedDelaySec=30s` keeps several machines from pushing on the same tick.
 
-## The token
+## The service-account credentials
 
-The service does not read a token from the unit file or the environment. Put it
-in a file only your user can read:
+The service does not read a token from the unit file or the environment. It
+loads the identity service account's client id and secret from files only your
+user can read:
 
 ```sh
 install -d -m 700 ~/.config/rbg
-printf '%s' "$RBG_PORTAL_TOKEN" > ~/.config/rbg/portal-token
-chmod 600 ~/.config/rbg/portal-token
+install -m 600 ~/Secrets/personal/ralvadocket/homelab/identity-client-id ~/.config/rbg/identity-client-id
+install -m 600 ~/Secrets/personal/ralvadocket/homelab/identity-client-secret ~/.config/rbg/identity-client-secret
 ```
 
-`LoadCredential=portal-token:%h/.config/rbg/portal-token` copies it into the
-unit's private credentials directory, and
-`RBG_PORTAL_TOKEN_FILE=%d/portal-token` points the loader's `<VAR>_FILE`
-indirection at that copy. Nothing puts the secret in `Environment=`, in the
-repository, or in the process list. Rotate it by rewriting the file; the next
-run loads the new value.
+`LoadCredential=identity-client-id:%h/.config/rbg/identity-client-id` and
+`LoadCredential=identity-client-secret:%h/.config/rbg/identity-client-secret`
+copy them into the unit's private credentials directory, and
+`RBG_IDENTITY_CLIENT_ID_FILE=%d/identity-client-id` /
+`RBG_IDENTITY_CLIENT_SECRET_FILE=%d/identity-client-secret` point the loader's
+`<VAR>_FILE` indirection at those copies. Nothing puts the secret in
+`Environment=`, in the repository, or in the process list. The unit also sets
+`RBG_IDENTITY_URL` to the identity base URL.
+
+Rotate the service account secret in identity, rewrite
+`~/.config/rbg/identity-client-secret`, and restart or wait for the next run:
+`rbg` fetches a fresh access token and never stores a static portal token.
 
 If you cannot use credentials, `EnvironmentFile=` with a mode-600 file is the
-fallback, but then the token is in the service environment for its lifetime.
+fallback, but then the secret is in the service environment for its lifetime.
