@@ -67,8 +67,8 @@ user can read:
 
 ```sh
 install -d -m 700 ~/.config/rbg
-install -m 600 ~/Secrets/personal/ralvadocket/homelab/identity-client-id ~/.config/rbg/identity-client-id
-install -m 600 ~/Secrets/personal/ralvadocket/homelab/identity-client-secret ~/.config/rbg/identity-client-secret
+install -m 600 ~/Secrets/personal/ralvabacklog/homelab/identity-client-id ~/.config/rbg/identity-client-id
+install -m 600 ~/Secrets/personal/ralvabacklog/homelab/identity-client-secret ~/.config/rbg/identity-client-secret
 ```
 
 `LoadCredential=identity-client-id:%h/.config/rbg/identity-client-id` and
