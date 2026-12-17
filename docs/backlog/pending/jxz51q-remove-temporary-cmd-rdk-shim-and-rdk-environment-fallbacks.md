@@ -5,8 +5,7 @@ section: ralvabacklog
 topics:
     - cli
     - cleanup
-blocked_by:
-    - j1h6fx
+
 ---
 Per [ADR 0014](../../adr/0014-rename-to-ralvabacklog-and-rbg.md), `cmd/rdk` and `RDK_*` environment fallbacks stay only as a temporary compatibility shim during the cut-over to `rbg`.
 
