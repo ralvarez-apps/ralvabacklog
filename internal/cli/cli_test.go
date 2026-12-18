@@ -127,20 +127,6 @@ func TestVersionFlag(t *testing.T) {
 	}
 }
 
-func TestRunShimWarnsAndRuns(t *testing.T) {
-	var out, errOut bytes.Buffer
-	code := RunShim([]string{"--version"}, &out, &errOut)
-	if code != exitOK {
-		t.Fatalf("shim --version exit = %d, stderr = %s", code, errOut.String())
-	}
-	if !strings.Contains(errOut.String(), "deprecated, use rbg instead") {
-		t.Fatalf("shim stderr = %q, want deprecation warning", errOut.String())
-	}
-	if !strings.HasPrefix(out.String(), "rbg ") {
-		t.Fatalf("shim stdout = %q, want rbg version", out.String())
-	}
-}
-
 func TestTransitionConflictAndCheck(t *testing.T) {
 	root := newRoot(t)
 	code, out, _ := rbgRun(t, "add", "First", "--section", "api", "--root", root, "--output", "json")

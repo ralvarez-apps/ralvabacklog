@@ -1,9 +1,8 @@
-// Package cli implements the rbg command line and the deprecated rdk shim.
+// Package cli implements the rbg command line.
 package cli
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"os"
 
@@ -55,44 +54,20 @@ func (e commitError) ExitCode() int { return exitUnavailable }
 
 // Run executes the rbg CLI and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
-	return runWithDeps(deps{dial: asDialer(dialPortal), watch: defaultWatch}, args, stdout, stderr)
+	return cli.Run(newRootCmd(), args, stdout, stderr, cli.WithClassifier(backlog.Classify))
 }
 
-// RunShim prints a deprecation warning to stderr and executes the rbg CLI.
-func RunShim(args []string, stdout, stderr io.Writer) int {
-	fmt.Fprintln(stderr, "rdk: warning: deprecated, use rbg instead")
-	return Run(args, stdout, stderr)
-}
-
-// runWithDeps executes the CLI with every seam a test replaces.
-func runWithDeps(d deps, args []string, stdout, stderr io.Writer) int {
-	root := newRootCmd(d)
-	return cli.Run(root, args, stdout, stderr, cli.WithClassifier(backlog.Classify))
-}
-
-// deps are the seams a test replaces: the portal transport and the filesystem
-// watcher.
-type deps struct {
-	dial  dialer
-	watch watchFactory
-}
-
-// app holds the flags shared by every command and the dependencies a test
-// replaces, so no package-level mutable state is needed.
+// app holds the flags shared by every command so no package-level mutable state
+// is needed.
 type app struct {
 	root    string
 	printer *cli.Printer
-	dial    dialer
-	watch   watchFactory
 }
 
-// newRootCmd builds the command tree with the given seams.
-func newRootCmd(d deps) *cobra.Command {
-	a := &app{printer: cli.NewPrinter(cli.OutputConfig{Persistent: true}), dial: d.dial, watch: d.watch}
+// newRootCmd builds the command tree.
+func newRootCmd() *cobra.Command {
+	a := &app{printer: cli.NewPrinter(cli.OutputConfig{Persistent: true})}
 	envRoot := os.Getenv("RBG_ROOT")
-	if envRoot == "" {
-		envRoot = os.Getenv("RDK_ROOT")
-	}
 	if envRoot == "" {
 		envRoot = defaultRoot
 	}
@@ -120,7 +95,6 @@ func newRootCmd(d deps) *cobra.Command {
 		a.checkCmd(),
 		a.migrateCmd(),
 		a.mcpCmd(),
-		a.pushCmd(),
 	)
 	return root
 }
