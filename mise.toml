@@ -1,7 +1,7 @@
 [tools]
 "github:ralvarez-ai/ralvaskills" = "3.11.0"
-go = "1.27.4"
-task = "3.54.0"
-act = "0.2.98"
+go = "1.27.5"
+task = "3.55.0"
+act = "0.2.99"
 python = "3.14.6"
-golangci-lint = "2.15.0"
+golangci-lint = "2.16.0"
