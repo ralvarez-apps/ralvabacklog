@@ -15,3 +15,5 @@ After one full release cycle on `rbg` (and once `j1h6fx` completes across `chezm
 - Update docs and `AGENTS.md` to reflect `rbg`-only distribution.
 
 Done when only `rbg` and `RBG_*` environment variables remain and `task check` passes.
+
+**2026-12-18: done.** Removed `cmd/rdk/`, `cli.RunShim`, `TestRunShimWarnsAndRuns`, `build:rdk`, and `RDK_*` fallbacks alongside `portal/`, `rbg push`, `internal/config/`, `internal/pushstate/`, `contrib/systemd/`, and the `go.ralva.dev/ralvadocket/client` dependency (superseded by `ralvadocket`'s unified `rdk` CLI). `task ci` passes cleanly.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Breaking
+- Remove `cmd/rdk` shim, `cli.RunShim`, `RDK_*` env fallbacks, and the `build:rdk` task (`jxz51q`).
+- Remove portal snapshot push (`rbg push`, `portal/`, `internal/config/`, `internal/pushstate/`, `contrib/systemd/`, `docs/guides/systemd.md`) and drop the `go.ralva.dev/ralvadocket/client` dependency; snapshot push now lives in `ralvadocket`'s unified `rdk` CLI (`rdk backlog push`).
+
 ## v0.1.0 — 2026-11-30
 
 The first tagged release: `rdk` on `go.ralva.dev/autobacklog` with `rdk push` over gRPC, the `rdk.toml`

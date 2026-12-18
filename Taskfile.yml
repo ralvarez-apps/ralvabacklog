@@ -16,9 +16,9 @@ tasks:
       - go build -o bin/rbg ./cmd/rbg
 
   install:
-    desc: Install rbg (and the deprecated rdk shim) into $(go env GOBIN)
+    desc: Install rbg into $(go env GOBIN)
     cmds:
-      - go install ./cmd/rbg ./cmd/rdk
+      - go install ./cmd/rbg
 
   test:
     desc: Run tests
@@ -99,10 +99,6 @@ tasks:
       - task: contracts:check
 
   # Deprecated aliases, kept one cycle (TASKFILE.md §7); delete in the next sweep.
-  build:rdk:
-    desc: "Deprecated - use build:rbg"
-    cmds: [{task: build:rbg}]
-
   mcp:generate:
     desc: "Deprecated - use mcp:gen"
     cmds: [{task: mcp:gen}]

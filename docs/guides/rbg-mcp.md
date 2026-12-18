@@ -20,7 +20,7 @@ rbg mcp --read-only           # reads only
 rbg mcp --root ~/repo/docs/backlog
 ```
 
-`--root` defaults to `docs/backlog`; `RBG_ROOT` sets it too (`RDK_ROOT` fallback). Stdout carries the
+`--root` defaults to `docs/backlog`; `RBG_ROOT` sets it too. Stdout carries the
 protocol and stays clean; logs go to stderr.
 
 The server keeps the git dates of the checkout between calls, keyed by HEAD, so
@@ -50,7 +50,7 @@ the two shapes the clients read:
 ```
 
 `rbg` must be on `PATH` (the client launches it, not you), so `task install` (`go
-install ./cmd/rbg ./cmd/rdk`) first, and again after each change you want the clients to see.
+install ./cmd/rbg`) first, and again after each change you want the clients to see.
 It lands in `GOBIN`, which mise puts on `PATH` with the Go toolchain. A `go:` pin of
 `rbg` in the global mise config installs a copy at one commit, and a mise shim for it
 fails with "No version is set for shim" in a directory where that pin does not apply;

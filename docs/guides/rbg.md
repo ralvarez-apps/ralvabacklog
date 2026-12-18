@@ -18,7 +18,7 @@ go build -o rbg ./cmd/rbg     # or: go run ./cmd/rbg <args>
 ```
 
 The backlog root defaults to `docs/backlog`. Set it with `--root <dir>` or the
-`RBG_ROOT` environment variable (`RDK_ROOT` is read as a fallback).
+`RBG_ROOT` environment variable.
 
 ## Commands
 
@@ -34,7 +34,6 @@ The backlog root defaults to `docs/backlog`. Set it with `--root <dir>` or the
 | `rbg list [filters]` | List items by state, priority, section, topic or blocked |
 | `rbg check` | Validate the whole backlog |
 | `rbg migrate <list.md>` | Convert a list-style backlog (`Doing`/`Next`/`Done`) into item files |
-| `rbg push` | Send this repo's backlog snapshot to a portal (see below) |
 | `rbg --version` | Print the module version and the short VCS revision |
 
 `<ref>` is an id such as `k7f3qz`, or `<project>#<id>` for another project.
@@ -58,82 +57,6 @@ rbg set k7f3qz --priority p0 --topic export,cli
 rbg start k7f3qz --commit
 rbg check
 ```
-
-## Pushing to a portal
-
-`rbg push` sends the whole estate of the project under the root to a `ralvadocket` portal: its identity,
-every item with its state, path and git dates, and the HEAD commit they were read at. The portal replaces
-what it holds for that project with the request, so an item deleted here disappears there.
-
-```sh
-export RBG_IDENTITY_CLIENT_ID_FILE=...      # service-account client id file
-export RBG_IDENTITY_CLIENT_SECRET_FILE=...  # service-account client secret file
-rbg push                      # every repo in rbg.toml
-rbg push --root docs/backlog  # or just this backlog, ignoring the registry
-```
-
-`rbg push` authenticates to the portal with a short-lived identity access token minted through the
-`client_credentials` grant from the configured service account; it never sends a static portal token.
-`rbg` refreshes the token automatically before it expires.
-
-The client config is `rbg.toml`, in `$XDG_CONFIG_HOME/rbg` (or `~/.config/rbg`); `CONFIG_FILE_rbg` points
-at another file. The loader is the house one, so the precedence is flag > environment > file > default, and a
-key it does not know fails instead of being ignored.
-
-```toml
-portal = "portal.example:9090"
-identity-url = "http://ralvapass.localhost"
-identity-client-id = "..."
-identity-client-secret = "..."
-timeout = "30s"
-
-[[repos]]
-path = "~/Dev/active/projects/ralvarez-apps/ralvabacklog"
-
-[[repos]]
-path = "~/Dev/active/projects/acme"
-employer = true              # defaults to titles-only
-
-[[repos]]
-path = "/srv/private"
-visibility = "titles-only"   # never sends a body
-```
-
-- `path` is a repo root: `~` and `$VAR`/`${VAR}` are expanded, an unset variable is an error, and a relative
-  path means relative to the working directory. A git remote is rejected: clone it and name the checkout.
-  `root` is the backlog inside it (`docs/backlog` by default). The portal never learns a path.
-- `employer = true` marks a repo whose content belongs to an employer: it defaults to `titles-only`, while
-  every other repo defaults to `full`. An explicit `visibility` wins, so `employer = true` with
-  `visibility = "full"` still sends bodies. The flag lives in this file and never leaves the laptop, so a
-  push does not need the portal to decide what may leave it.
-- `visibility = "titles-only"` empties the body at the mapping, so it cannot leak.
-- `identity-url` is the identity service base URL (env `RBG_IDENTITY_URL`, default `http://ralvapass.localhost`);
-  the token endpoint is `<identity-url>/oauth/token`.
-- `identity-client-id` and `identity-client-secret` are the service account credentials. The environment
-  variables `RBG_IDENTITY_CLIENT_ID` / `RBG_IDENTITY_CLIENT_SECRET` and their `<VAR>_FILE` forms override
-  them, so systemd's `LoadCredential=` works without putting the secret in the environment or the file.
-  Rotate the service account secret in identity, replace the credential file, and the next token fetch uses it.
-
-- The call is idempotent: pushing the same estate twice reports `CHANGED no` the second time.
-- `--identity-url` overrides `identity-url` for one run.
-- `--timeout` bounds the dial and the call together (default `30s`).
-- `--dry-run` builds each snapshot but never dials: the token is not read and the portal is not contacted.
-  It compares the snapshot with the fingerprint this machine recorded for the last push of that portal and
-  project, so `CHANGED` is `yes`, `no`, or `unknown` before the first push. The cache is
-  `$XDG_STATE_HOME/rbg/push` (`~/.local/state/rbg/push`); deleting it only costs an `unknown`.
-- `--watch` pushes once, then again after a change under a backlog root or in the git refs that date it.
-  A burst of saves coalesces: `--debounce` (default `500ms`) sets the quiet period. A later commit is a
-  second change, and pushes again so the git dates in the portal stay current. A failed push ends the
-  watch with the same exit code as a one-shot push, so a supervisor can restart it.
-- `--dry-run` and `--watch` cannot be combined.
-
-```sh
-rbg push --dry-run             # what would change, without a portal
-rbg push --watch --debounce 2s # keep the portal in step with the files
-```
-- The wire type is the portal's generated client (`go.ralva.dev/ralvadocket/client`), so a field the file
-  model gains has to be mapped in `portal.NewItem`; the enums are checked there and an unknown one fails
-  before anything is sent.
 
 ## Migrating a list-style backlog
 
@@ -184,10 +107,7 @@ Scripts can branch on these. The message goes to stderr.
 | 3 | The backlog data is invalid (`rbg check` reports it) |
 | 4 | Root or item not found |
 | 5 | Conflict: invalid transition, duplicate id, or a non-empty migration target |
-| 6 | Lock held, the commit could not be made, the portal refused (a bad token included) or did not answer |
-
-A portal failure is classified from the reason the server attaches, not from the message, so a rejected
-snapshot exits 3, a missing project 4, a conflict 5 and an unreachable or unauthorised portal 6.
+| 6 | Lock held or the commit could not be made |
 
 ## Pre-commit
 
