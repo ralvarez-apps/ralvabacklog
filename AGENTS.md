@@ -14,6 +14,7 @@ Out of scope: any server, web UI, mockups, database, or external reporting tools
 - Docs and backlog: `task docs:lint`, `task backlog:check`
 - Everything the CI runs: `task ci` (see `docs/guides/ci-local.md`)
 - Use this repo's own backlog: `go run ./cmd/rbg list --root docs/backlog`
+- `task scan:deps` — osv-scanner over every lockfile, all ecosystems (advisory; needs network).
 
 ## Layout
 
