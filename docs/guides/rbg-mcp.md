@@ -66,13 +66,30 @@ Start with `--read-only` until you trust the agent with writes.
 | `list_projects` | no | none |
 | `list_items` | no | `ids`, `states`, `priorities`, `section`, `topic`, `blocked` (all optional) |
 | `check` | no | none |
-| `add_item` | yes | `title`, `section` (required); `priority`, `topics`, `blocked_by`, `related`, `body` |
-| `transition` | yes | `ref`, `action`: `start`, `done`, `reopen`, `archive` or `drop` |
-| `set` | yes | `ref`, plus any of `priority`, `section`, `topics`, `blocked_by`, `related` |
+| `add_item` | yes | single: `title`, `section` (required), `priority`, `topics`, `blocked_by`, `related`, `body`; or batch: `items` |
+| `transition` | yes | single: `ref`, `action`: `start`, `done`, `reopen`, `archive` or `drop`; or batch: `items` |
+| `set` | yes | single: `ref`, plus any of `priority`, `section`, `topics`, `blocked_by`, `related`; or batch: `items` |
 
 `<ref>` is an id such as `k7f3qz`, or `<project>#<id>` for another project. To
 read one item (or several) in one call, use `list_items` with `ids`; it returns
 the same per-item fields the write tools return, in state order then id.
+
+### Batch writes
+
+`add_item`, `transition` and `set` take either their single-item fields or an
+`items` array of full per-item payloads, never both and never neither. Each
+element has the same fields as the single form of that tool; an element missing
+a required field rejects the whole call before anything runs.
+
+A batch returns `{"results": [...], "failed": n}` instead of a bare item.
+`results` has one entry per input element, in input order, and each entry is
+`{"index", "ok"}` plus `item` when it succeeded or `error` (safe text) when it
+failed. A failed element does not stop the batch and never drops the writes that
+succeeded, so read `ok` per result instead of assuming the whole call worked.
+The tool call itself is not an error when some elements fail; only malformed
+arguments are.
+
+A single call still returns the bare item, unchanged.
 
 The argument schemas and output schemas live in `contracts/schema/mcp/`. Every tool
 advertises its output schema, so a client can check results.

@@ -303,6 +303,155 @@ func TestReadOnlyServerHasNoWriteTools(t *testing.T) {
 	}
 }
 
+// batchOutput mirrors the batch result shape, so a test reads it without the
+// generated types.
+type batchOutput struct {
+	Results []struct {
+		Index int            `json:"index"`
+		Ok    bool           `json:"ok"`
+		Item  map[string]any `json:"item"`
+		Error string         `json:"error"`
+	} `json:"results"`
+	Failed int `json:"failed"`
+}
+
+// TestSingleWriteOutputKeepsTheItemShape pins that a call without items still
+// returns the bare ItemOutput, not the batch wrapper.
+func TestSingleWriteOutputKeepsTheItemShape(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, Options{Root: newRoot(t)})
+
+	var single map[string]any
+	decodeStructured(t, call(t, cs, "add_item", map[string]any{"title": "One", "section": "api"}), &single)
+	if _, ok := single["results"]; ok {
+		t.Fatalf("single add_item returned a batch: %v", single)
+	}
+	for _, key := range []string{"id", "project", "title", "priority", "section", "state", "blocked", "topics", "blocked_by", "related", "body", "path"} {
+		if _, ok := single[key]; !ok {
+			t.Fatalf("single add_item lost %q: %v", key, single)
+		}
+	}
+}
+
+// TestBatchKeepsInputOrder checks one result per element, in input order.
+func TestBatchKeepsInputOrder(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, Options{Root: newRoot(t)})
+
+	res := call(t, cs, "add_item", map[string]any{"items": []map[string]any{
+		{"title": "First", "section": "api"},
+		{"title": "Second", "section": "ui"},
+		{"title": "Third", "section": "api"},
+	}})
+	if res.IsError {
+		t.Fatalf("batch add_item: %s", resultText(res))
+	}
+	var got batchOutput
+	decodeStructured(t, res, &got)
+	want := []string{"First", "Second", "Third"}
+	if got.Failed != 0 || len(got.Results) != len(want) {
+		t.Fatalf("batch add_item = %+v", got)
+	}
+	for i, title := range want {
+		r := got.Results[i]
+		if r.Index != i || !r.Ok || r.Item["title"] != title {
+			t.Fatalf("result %d = %+v, want ok %q", i, r, title)
+		}
+	}
+}
+
+// TestBatchKeepsSuccessfulItemsOnPartialFailure checks that one failed element
+// does not drop the writes that succeeded.
+func TestBatchKeepsSuccessfulItemsOnPartialFailure(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, Options{Root: newRoot(t)})
+
+	res := call(t, cs, "transition", map[string]any{"items": []map[string]any{
+		{"ref": "aaaaaa", "action": "start"},
+		{"ref": "zzzzzz", "action": "start"},
+		{"ref": "aaaaaa", "action": "done"},
+	}})
+	if res.IsError {
+		t.Fatalf("batch transition: %s", resultText(res))
+	}
+	var got batchOutput
+	decodeStructured(t, res, &got)
+	if len(got.Results) != 3 || got.Failed != 1 {
+		t.Fatalf("batch transition = %+v", got)
+	}
+	if !got.Results[0].Ok || got.Results[0].Item["state"] != "active" {
+		t.Fatalf("first result = %+v", got.Results[0])
+	}
+	if got.Results[1].Ok || got.Results[1].Error == "" {
+		t.Fatalf("second result = %+v, want a failure with a message", got.Results[1])
+	}
+	if !got.Results[2].Ok || got.Results[2].Item["state"] != "done" {
+		t.Fatalf("third result = %+v", got.Results[2])
+	}
+
+	// A library rejection mid-batch keeps the items added before and after it.
+	res = call(t, cs, "add_item", map[string]any{"items": []map[string]any{
+		{"title": "Kept", "section": "api"},
+		{"title": "Rejected", "section": "nope"},
+		{"title": "Also kept", "section": "ui"},
+	}})
+	var added batchOutput
+	decodeStructured(t, res, &added)
+	if len(added.Results) != 3 || added.Failed != 1 {
+		t.Fatalf("batch add_item = %+v", added)
+	}
+	if !added.Results[0].Ok || added.Results[1].Ok || !added.Results[2].Ok {
+		t.Fatalf("batch add_item kept the wrong results: %+v", added.Results)
+	}
+}
+
+// TestWriteToolsRejectBothForms checks that the single fields and items are
+// mutually exclusive, and that one form is required.
+func TestWriteToolsRejectBothForms(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, Options{Root: newRoot(t)})
+
+	mixed := []struct {
+		name string
+		args map[string]any
+	}{
+		{
+			"add_item",
+			map[string]any{
+				"title": "x", "section": "api",
+				"items": []map[string]any{{"title": "y", "section": "api"}},
+			},
+		},
+		{
+			"transition",
+			map[string]any{
+				"ref": "aaaaaa", "action": "start",
+				"items": []map[string]any{{"ref": "aaaaaa", "action": "start"}},
+			},
+		},
+		{
+			"set",
+			map[string]any{
+				"ref": "aaaaaa", "priority": "p0",
+				"items": []map[string]any{{"ref": "aaaaaa"}},
+			},
+		},
+	}
+	for _, tc := range mixed {
+		if res := call(t, cs, tc.name, tc.args); !res.IsError {
+			t.Fatalf("%s accepted both forms", tc.name)
+		}
+	}
+	for _, name := range writeToolNames {
+		if res := call(t, cs, name, map[string]any{}); !res.IsError {
+			t.Fatalf("%s accepted no form", name)
+		}
+		if res := call(t, cs, name, map[string]any{"items": []map[string]any{}}); !res.IsError {
+			t.Fatalf("%s accepted an empty items array", name)
+		}
+	}
+}
+
 // sorted returns a sorted copy of names.
 func sorted(names []string) []string {
 	out := slices.Clone(names)

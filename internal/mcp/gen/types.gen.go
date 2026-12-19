@@ -11,10 +11,37 @@ type AddItemArguments struct {
 	// Free markdown body.
 	Body *string `json:"body,omitempty"`
 
+	// Batch form: one full add_item payload per element, run in order. Use either the
+	// single-item fields or items, not both.
+	Items []AddItemArgumentsItemsElem `json:"items,omitempty"`
+
 	// Priority corresponds to the JSON schema field "priority".
 	Priority AddItemArgumentsPriority `json:"priority,omitempty"`
 
 	// Related items: <project>#<id>.
+	Related []string `json:"related,omitempty"`
+
+	// Must be declared in project.md. Required unless items is used.
+	Section *string `json:"section,omitempty"`
+
+	// Single-item form: the title. Required unless items is used.
+	Title *string `json:"title,omitempty"`
+
+	// Topics.
+	Topics []string `json:"topics,omitempty"`
+}
+
+type AddItemArgumentsItemsElem struct {
+	// BlockedBy corresponds to the JSON schema field "blocked_by".
+	BlockedBy []string `json:"blocked_by,omitempty"`
+
+	// Body corresponds to the JSON schema field "body".
+	Body *string `json:"body,omitempty"`
+
+	// Priority corresponds to the JSON schema field "priority".
+	Priority AddItemArgumentsItemsElemPriority `json:"priority,omitempty"`
+
+	// Related corresponds to the JSON schema field "related".
 	Related []string `json:"related,omitempty"`
 
 	// Must be declared in project.md.
@@ -23,9 +50,16 @@ type AddItemArguments struct {
 	// Title corresponds to the JSON schema field "title".
 	Title string `json:"title"`
 
-	// Topics.
+	// Topics corresponds to the JSON schema field "topics".
 	Topics []string `json:"topics,omitempty"`
 }
+
+type AddItemArgumentsItemsElemPriority string
+
+const AddItemArgumentsItemsElemPriorityP0 AddItemArgumentsItemsElemPriority = "p0"
+const AddItemArgumentsItemsElemPriorityP1 AddItemArgumentsItemsElemPriority = "p1"
+const AddItemArgumentsItemsElemPriorityP2 AddItemArgumentsItemsElemPriority = "p2"
+const AddItemArgumentsItemsElemPriorityP3 AddItemArgumentsItemsElemPriority = "p3"
 
 type AddItemArgumentsPriority string
 
@@ -43,6 +77,30 @@ type CheckOutput struct {
 
 	// Root corresponds to the JSON schema field "root".
 	Root string `json:"root"`
+}
+
+// A batch call: one result per input item, in input order. A failed item does not
+// drop the others.
+type ItemBatchOutput struct {
+	// How many results have ok=false.
+	Failed int `json:"failed"`
+
+	// One result per input item, in input order.
+	Results []ItemBatchResult `json:"results"`
+}
+
+type ItemBatchResult struct {
+	// Safe message, when ok is false.
+	Error *string `json:"error,omitempty"`
+
+	// Position in the input items array.
+	Index int `json:"index"`
+
+	// The item, when ok is true.
+	Item *ItemOutput `json:"item,omitempty"`
+
+	// Ok corresponds to the JSON schema field "ok".
+	Ok bool `json:"ok"`
 }
 
 type ItemOutput struct {
@@ -243,11 +301,16 @@ type SetArguments struct {
 	// Replaces the blockers.
 	BlockedBy []string `json:"blocked_by,omitempty"`
 
+	// Batch form: one full set payload per element, run in order. Use either ref and
+	// the field to change or items, not both.
+	Items []SetArgumentsItemsElem `json:"items,omitempty"`
+
 	// Priority corresponds to the JSON schema field "priority".
 	Priority *SetArgumentsPriority `json:"priority,omitempty"`
 
-	// Item id (e.g. k7f3qz) or <project>#<id> for another project.
-	Ref string `json:"ref"`
+	// Item id (e.g. k7f3qz) or <project>#<id> for another project. Required unless
+	// items is used.
+	Ref *string `json:"ref,omitempty"`
 
 	// Replaces the related items.
 	Related []string `json:"related,omitempty"`
@@ -259,6 +322,33 @@ type SetArguments struct {
 	Topics []string `json:"topics,omitempty"`
 }
 
+type SetArgumentsItemsElem struct {
+	// BlockedBy corresponds to the JSON schema field "blocked_by".
+	BlockedBy []string `json:"blocked_by,omitempty"`
+
+	// Priority corresponds to the JSON schema field "priority".
+	Priority *SetArgumentsItemsElemPriority `json:"priority,omitempty"`
+
+	// Item id (e.g. k7f3qz) or <project>#<id> for another project.
+	Ref string `json:"ref"`
+
+	// Related corresponds to the JSON schema field "related".
+	Related []string `json:"related,omitempty"`
+
+	// Section corresponds to the JSON schema field "section".
+	Section *string `json:"section,omitempty"`
+
+	// Topics corresponds to the JSON schema field "topics".
+	Topics []string `json:"topics,omitempty"`
+}
+
+type SetArgumentsItemsElemPriority string
+
+const SetArgumentsItemsElemPriorityP0 SetArgumentsItemsElemPriority = "p0"
+const SetArgumentsItemsElemPriorityP1 SetArgumentsItemsElemPriority = "p1"
+const SetArgumentsItemsElemPriorityP2 SetArgumentsItemsElemPriority = "p2"
+const SetArgumentsItemsElemPriorityP3 SetArgumentsItemsElemPriority = "p3"
+
 type SetArgumentsPriority string
 
 const SetArgumentsPriorityP0 SetArgumentsPriority = "p0"
@@ -269,11 +359,16 @@ const SetArgumentsPriorityP3 SetArgumentsPriority = "p3"
 type TransitionArguments struct {
 	// start: pending to active. done: pending or active to done. reopen: done or
 	// archive to pending, clearing resolution. archive: pending, active or done to
-	// archive. drop: archive with resolution dropped.
-	Action TransitionArgumentsAction `json:"action"`
+	// archive. drop: archive with resolution dropped. Required unless items is used.
+	Action *TransitionArgumentsAction `json:"action,omitempty"`
 
-	// Item id (e.g. k7f3qz) or <project>#<id> for another project.
-	Ref string `json:"ref"`
+	// Batch form: one full transition payload per element, run in order. Use either
+	// ref and action or items, not both.
+	Items []TransitionArgumentsItemsElem `json:"items,omitempty"`
+
+	// Item id (e.g. k7f3qz) or <project>#<id> for another project. Required unless
+	// items is used.
+	Ref *string `json:"ref,omitempty"`
 }
 
 type TransitionArgumentsAction string
@@ -283,3 +378,19 @@ const TransitionArgumentsActionDone TransitionArgumentsAction = "done"
 const TransitionArgumentsActionDrop TransitionArgumentsAction = "drop"
 const TransitionArgumentsActionReopen TransitionArgumentsAction = "reopen"
 const TransitionArgumentsActionStart TransitionArgumentsAction = "start"
+
+type TransitionArgumentsItemsElem struct {
+	// Action corresponds to the JSON schema field "action".
+	Action TransitionArgumentsItemsElemAction `json:"action"`
+
+	// Item id (e.g. k7f3qz) or <project>#<id> for another project.
+	Ref string `json:"ref"`
+}
+
+type TransitionArgumentsItemsElemAction string
+
+const TransitionArgumentsItemsElemActionArchive TransitionArgumentsItemsElemAction = "archive"
+const TransitionArgumentsItemsElemActionDone TransitionArgumentsItemsElemAction = "done"
+const TransitionArgumentsItemsElemActionDrop TransitionArgumentsItemsElemAction = "drop"
+const TransitionArgumentsItemsElemActionReopen TransitionArgumentsItemsElemAction = "reopen"
+const TransitionArgumentsItemsElemActionStart TransitionArgumentsItemsElemAction = "start"

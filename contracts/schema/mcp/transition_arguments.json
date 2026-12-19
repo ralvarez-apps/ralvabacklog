@@ -6,7 +6,7 @@
     "ref": {
       "type": "string",
       "minLength": 1,
-      "description": "Item id (e.g. k7f3qz) or <project>#<id> for another project."
+      "description": "Item id (e.g. k7f3qz) or <project>#<id> for another project. Required unless items is used."
     },
     "action": {
       "type": "string",
@@ -17,12 +17,38 @@
         "archive",
         "drop"
       ],
-      "description": "start: pending to active. done: pending or active to done. reopen: done or archive to pending, clearing resolution. archive: pending, active or done to archive. drop: archive with resolution dropped."
+      "description": "start: pending to active. done: pending or active to done. reopen: done or archive to pending, clearing resolution. archive: pending, active or done to archive. drop: archive with resolution dropped. Required unless items is used."
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Batch form: one full transition payload per element, run in order. Use either ref and action or items, not both.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Item id (e.g. k7f3qz) or <project>#<id> for another project."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "done",
+              "reopen",
+              "archive",
+              "drop"
+            ]
+          }
+        },
+        "required": [
+          "ref",
+          "action"
+        ]
+      }
     }
   },
-  "required": [
-    "ref",
-    "action"
-  ],
   "title": "TransitionArguments"
 }

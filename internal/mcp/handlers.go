@@ -61,7 +61,7 @@ func (h *handlers) writeTools() []tool {
 			spec: mcpserver.ToolSpec{
 				Name:        "add_item",
 				Title:       "Add item",
-				Description: "Create an item in pending with a random id. The section must be declared in project.md." + dataNote,
+				Description: "Create items in pending with a random id. The section must be declared in project.md. Pass the single fields for one item, or items for a batch that reports one result per element." + dataNote,
 			},
 			handler: h.addItem,
 			output:  itemOutputSchema,
@@ -70,7 +70,7 @@ func (h *handlers) writeTools() []tool {
 			spec: mcpserver.ToolSpec{
 				Name:        "transition",
 				Title:       "Move item",
-				Description: "Move an item between states; action picks the move and its allowed source states." + dataNote,
+				Description: "Move items between states; action picks the move and its allowed source states. Pass ref and action for one item, or items for a batch that reports one result per element." + dataNote,
 			},
 			handler: h.transition,
 			output:  itemOutputSchema,
@@ -80,7 +80,7 @@ func (h *handlers) writeTools() []tool {
 				Name:        "set",
 				Title:       "Set item fields",
 				Idempotent:  true,
-				Description: "Change priority, section, topics, blockers or related items. Only the fields given change; the body and the state do not." + dataNote,
+				Description: "Change priority, section, topics, blockers or related items. Only the fields given change; the body and the state do not. Pass ref and fields for one item, or items for a batch that reports one result per element." + dataNote,
 			},
 			handler: h.set,
 			output:  itemOutputSchema,
@@ -139,23 +139,48 @@ func (h *handlers) addItem(_ context.Context, raw json.RawMessage) (any, error) 
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
-	priority := backlog.Priority(a.Priority)
-	if priority == "" {
-		priority = backlog.P2
+	if a.Items != nil {
+		if addSingleForm(&a) {
+			return nil, mixedForm()
+		}
+		if len(a.Items) == 0 {
+			return nil, invalid("/items", "items must contain at least one entry")
+		}
+		return batch(a.Items, func(_ int, in mcpschemas.AddItemArgumentsItemsElem) (backlog.Item, error) {
+			return backlog.Add(h.root, addDraft(
+				in.Title, in.Section, string(in.Priority), in.Topics, in.BlockedBy, in.Related, derefString(in.Body),
+			))
+		}), nil
 	}
-	it, err := backlog.Add(h.root, backlog.Draft{
-		Title:     a.Title,
-		Priority:  priority,
-		Section:   a.Section,
-		Body:      derefString(a.Body),
-		Topics:    a.Topics,
-		BlockedBy: a.BlockedBy,
-		Related:   a.Related,
-	})
+	if a.Title == nil || a.Section == nil {
+		return nil, invalid("/title", "title and section are required without items")
+	}
+	it, err := backlog.Add(
+		h.root,
+		addDraft(*a.Title, *a.Section, string(a.Priority), a.Topics, a.BlockedBy, a.Related, derefString(a.Body)),
+	)
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}
 	return outputItem(it), nil
+}
+
+// addDraft builds the library draft of one add_item payload, defaulting the
+// priority to p2.
+func addDraft(title, section, priority string, topics, blockedBy, related []string, body string) backlog.Draft {
+	p := backlog.Priority(priority)
+	if p == "" {
+		p = backlog.P2
+	}
+	return backlog.Draft{
+		Title:     title,
+		Priority:  p,
+		Section:   section,
+		Body:      body,
+		Topics:    topics,
+		BlockedBy: blockedBy,
+		Related:   related,
+	}
 }
 
 // transitionOps maps the action of the transition tool to its library operation.
@@ -173,11 +198,36 @@ func (h *handlers) transition(_ context.Context, raw json.RawMessage) (any, erro
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
-	op, ok := transitionOps[a.Action]
-	if !ok {
-		return nil, invalid("/action", fmt.Sprintf("unknown action %q", a.Action))
+	if a.Items != nil {
+		if a.Ref != nil || a.Action != nil {
+			return nil, mixedForm()
+		}
+		if len(a.Items) == 0 {
+			return nil, invalid("/items", "items must contain at least one entry")
+		}
+		return batch(a.Items, func(i int, in mcpschemas.TransitionArgumentsItemsElem) (backlog.Item, error) {
+			op, ok := transitionOps[mcpschemas.TransitionArgumentsAction(in.Action)]
+			if !ok {
+				return backlog.Item{}, invalid(
+					fmt.Sprintf("/items/%d/action", i),
+					fmt.Sprintf("unknown action %q", in.Action),
+				)
+			}
+			ref, err := parseRefAt(in.Ref, fmt.Sprintf("/items/%d/ref", i))
+			if err != nil {
+				return backlog.Item{}, err
+			}
+			return op(h.root, ref)
+		}), nil
 	}
-	ref, err := parseRef(a.Ref)
+	if a.Ref == nil || a.Action == nil {
+		return nil, invalid("/ref", "ref and action are required without items")
+	}
+	op, ok := transitionOps[*a.Action]
+	if !ok {
+		return nil, invalid("/action", fmt.Sprintf("unknown action %q", *a.Action))
+	}
+	ref, err := parseRef(*a.Ref)
 	if err != nil {
 		return nil, err
 	}
@@ -188,55 +238,157 @@ func (h *handlers) transition(_ context.Context, raw json.RawMessage) (any, erro
 	return outputItem(it), nil
 }
 
-// setArgs uses pointers so an absent field means "no change", and an empty list
-// means "clear the field".
-type setArgs struct {
-	Ref       string    `json:"ref"`
-	Priority  *string   `json:"priority"`
-	Section   *string   `json:"section"`
-	Topics    *[]string `json:"topics"`
-	BlockedBy *[]string `json:"blocked_by"`
-	Related   *[]string `json:"related"`
-}
-
 func (h *handlers) set(_ context.Context, raw json.RawMessage) (any, error) {
-	var a setArgs
+	var a mcpschemas.SetArguments
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
-	ref, err := parseRef(a.Ref)
+	if a.Items != nil {
+		if setSingleForm(&a) {
+			return nil, mixedForm()
+		}
+		if len(a.Items) == 0 {
+			return nil, invalid("/items", "items must contain at least one entry")
+		}
+		//nolint:contextcheck // writes are short and run under the lock; only a listing is cancelable
+		return batch(a.Items, func(i int, in mcpschemas.SetArgumentsItemsElem) (backlog.Item, error) {
+			ref, err := parseRefAt(in.Ref, fmt.Sprintf("/items/%d/ref", i))
+			if err != nil {
+				return backlog.Item{}, err
+			}
+			return backlog.Set(h.root, ref, setPatch(in.Priority, in.Section, in.Topics, in.BlockedBy, in.Related))
+		}), nil
+	}
+	if a.Ref == nil {
+		return nil, invalid("/ref", "ref is required without items")
+	}
+	ref, err := parseRef(*a.Ref)
 	if err != nil {
 		return nil, err
 	}
-	var patch backlog.Patch
-	if a.Priority != nil {
-		p := backlog.Priority(*a.Priority)
-		patch.Priority = &p
-	}
-	patch.Section = a.Section
-	patch.Topics = a.Topics
-	patch.BlockedBy = a.BlockedBy
-	patch.Related = a.Related
 	//nolint:contextcheck // writes are short and run under the lock; only a listing is cancelable
-	it, err := backlog.Set(h.root, ref, patch)
+	it, err := backlog.Set(h.root, ref, setPatch(a.Priority, a.Section, a.Topics, a.BlockedBy, a.Related))
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}
 	return outputItem(it), nil
 }
 
+// setPatch maps the fields given to a library patch: nil means no change and an
+// empty list means clear. The priority type differs per form, so it is generic
+// over any string-backed enum.
+func setPatch[P ~string](priority *P, section *string, topics, blockedBy, related []string) backlog.Patch {
+	var patch backlog.Patch
+	if priority != nil {
+		p := backlog.Priority(string(*priority))
+		patch.Priority = &p
+	}
+	patch.Section = section
+	if topics != nil {
+		patch.Topics = &topics
+	}
+	if blockedBy != nil {
+		patch.BlockedBy = &blockedBy
+	}
+	if related != nil {
+		patch.Related = &related
+	}
+	return patch
+}
+
+// batch runs one write per element and keeps every result in input order. A
+// failure is recorded in its result instead of ending the call, so the writes
+// that succeeded are never lost.
+func batch[T any](items []T, run func(int, T) (backlog.Item, error)) mcpschemas.ItemBatchOutput {
+	out := mcpschemas.ItemBatchOutput{Results: make([]mcpschemas.ItemBatchResult, 0, len(items))}
+	for i, in := range items {
+		res := mcpschemas.ItemBatchResult{Index: i, Ok: true}
+		it, err := run(i, in)
+		if err != nil {
+			message := publicError(err)
+			res.Ok = false
+			res.Error = &message
+			out.Failed++
+		} else {
+			item := outputItem(it)
+			res.Item = &item
+		}
+		out.Results = append(out.Results, res)
+	}
+	return out
+}
+
+// mixedForm rejects an argument object that carries both the single-item
+// fields and the batch items array.
+func mixedForm() error {
+	return invalid("", "use either the single-item fields or items, not both")
+}
+
+// addSingleForm reports whether any single-item field of add_item is present.
+func addSingleForm(a *mcpschemas.AddItemArguments) bool {
+	return a.Title != nil || a.Section != nil || a.Priority != "" ||
+		a.Topics != nil || a.BlockedBy != nil || a.Related != nil || a.Body != nil
+}
+
+// setSingleForm reports whether any single-item field of set is present.
+func setSingleForm(a *mcpschemas.SetArguments) bool {
+	return a.Ref != nil || a.Priority != nil || a.Section != nil ||
+		a.Topics != nil || a.BlockedBy != nil || a.Related != nil
+}
+
+// publicError is the safe text of a failed batch element: the same kind text a
+// single call shows, never the cause.
+func publicError(err error) string {
+	kind, ok := errkind.KindOf(backlog.Classify(err))
+	if !ok {
+		return "The backend failed to handle this item."
+	}
+	switch kind {
+	case errkind.KindInvalid:
+		issues := errkind.IssuesOf(err)
+		if len(issues) == 0 {
+			return backlogMessages.Invalid
+		}
+		parts := make([]string, 0, len(issues))
+		for _, issue := range issues {
+			parts = append(parts, issue.Message)
+		}
+		return backlogMessages.Invalid + " " + strings.Join(parts, "; ")
+	case errkind.KindNotFound:
+		return backlogMessages.NotFound
+	case errkind.KindConflict:
+		return backlogMessages.Conflict
+	case errkind.KindForbidden:
+		return backlogMessages.Forbidden
+	case errkind.KindUnauthenticated:
+		return backlogMessages.Unauthenticated
+	case errkind.KindUnavailable:
+		return backlogMessages.Unavailable
+	case errkind.KindPrecondition:
+		return backlogMessages.Precondition
+	default:
+		return "The backend failed to handle this item."
+	}
+}
+
 // parseRef accepts "<id>" or "<project>#<id>". A malformed reference is an
 // input error, reported with its pointer so the agent can fix the argument.
 func parseRef(s string) (backlog.Ref, error) {
+	return parseRefAt(s, "/ref")
+}
+
+// parseRefAt is parseRef with the JSON Pointer of the field, so a batch element
+// names its own position.
+func parseRefAt(s, pointer string) (backlog.Ref, error) {
 	project, id, qualified := strings.Cut(s, "#")
 	if !qualified {
 		if s == "" {
-			return backlog.Ref{}, invalid("/ref", "an item reference is required")
+			return backlog.Ref{}, invalid(pointer, "an item reference is required")
 		}
 		return backlog.Ref{ID: s}, nil
 	}
 	if project == "" || id == "" {
-		return backlog.Ref{}, invalid("/ref", fmt.Sprintf("reference %q must be <project>#<id>", s))
+		return backlog.Ref{}, invalid(pointer, fmt.Sprintf("reference %q must be <project>#<id>", s))
 	}
 	return backlog.Ref{Project: project, ID: id}, nil
 }
