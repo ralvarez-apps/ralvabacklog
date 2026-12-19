@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Item id (e.g. k7f3qz) or <project>#<id> for another project."
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "start",
+        "done",
+        "reopen",
+        "archive",
+        "drop"
+      ],
+      "description": "start: pending to active. done: pending or active to done. reopen: done or archive to pending, clearing resolution. archive: pending, active or done to archive. drop: archive with resolution dropped."
+    }
+  },
+  "required": [
+    "ref",
+    "action"
+  ],
+  "title": "TransitionArguments"
+}

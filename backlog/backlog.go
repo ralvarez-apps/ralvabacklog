@@ -191,6 +191,9 @@ func checkRootEntries(root string) []error {
 }
 
 func matchesFilter(item Item, f Filter) bool {
+	if len(f.IDs) > 0 && !slices.Contains(f.IDs, item.ID) {
+		return false
+	}
 	if len(f.States) > 0 && !slices.Contains(f.States, item.State) {
 		return false
 	}

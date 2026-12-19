@@ -24,8 +24,8 @@ rbg mcp --root ~/repo/docs/backlog
 protocol and stays clean; logs go to stderr.
 
 The server keeps the git dates of the checkout between calls, keyed by HEAD, so
-`list_items` and `get_item` walk the history once per commit rather than once per
-call. A new commit moves HEAD and the next call walks again.
+`list_items` walks the history once per commit rather than once per call. A new
+commit moves HEAD and the next call walks again.
 
 ## Register it in a client
 
@@ -64,18 +64,24 @@ Start with `--read-only` until you trust the agent with writes.
 | Tool | Changes data | Arguments |
 |---|---|---|
 | `list_projects` | no | none |
-| `list_items` | no | `states`, `priorities`, `section`, `topic`, `blocked` (all optional) |
-| `get_item` | no | `ref` |
+| `list_items` | no | `ids`, `states`, `priorities`, `section`, `topic`, `blocked` (all optional) |
 | `check` | no | none |
 | `add_item` | yes | `title`, `section` (required); `priority`, `topics`, `blocked_by`, `related`, `body` |
-| `start`, `done`, `reopen`, `archive` | yes | `ref` |
-| `drop` | yes | `ref` (archives as dropped) |
+| `transition` | yes | `ref`, `action`: `start`, `done`, `reopen`, `archive` or `drop` |
 | `set` | yes | `ref`, plus any of `priority`, `section`, `topics`, `blocked_by`, `related` |
 
-`<ref>` is an id such as `k7f3qz`, or `<project>#<id>` for another project.
+`<ref>` is an id such as `k7f3qz`, or `<project>#<id>` for another project. To
+read one item (or several) in one call, use `list_items` with `ids`; it returns
+the same per-item fields the write tools return, in state order then id.
 
 The argument schemas and output schemas live in `contracts/schema/mcp/`. Every tool
 advertises its output schema, so a client can check results.
+
+## Resources
+
+`backlog://projects` serves the same catalog as `list_projects` (the project
+slug, name and sections) as JSON, for clients that read resources instead of
+calling a tool. Anything that needs per-call filters stays a tool.
 
 ## What the agent sees
 

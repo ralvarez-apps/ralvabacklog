@@ -116,6 +116,7 @@ func TestListFilters(t *testing.T) {
 		want string
 	}{
 		{"pending only", Filter{States: []State{StatePending}}, "aaaaaa,bbbbbb"},
+		{"ids", Filter{IDs: []string{"cccccc", "aaaaaa"}}, "aaaaaa,cccccc"},
 		{"blocked", Filter{Blocked: &blocked}, "aaaaaa"},
 		{"topic", Filter{Topic: "cli"}, "cccccc"},
 		{"priority", Filter{Priorities: []Priority{P0}}, "cccccc"},

@@ -51,6 +51,7 @@ type Ref struct {
 
 // Filter narrows List. Empty fields do not filter.
 type Filter struct {
+	IDs        []string
 	States     []State
 	Priorities []Priority
 	Section    string

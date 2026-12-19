@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Breaking
+- Merge the MCP lifecycle tools (`start`, `done`, `reopen`, `archive`, `drop`) into one `transition` tool with an `action` enum, and fold `get_item` into `list_items`, whose new `ids` filter reads one item or several in one call (backed by `backlog.Filter.IDs`). `add_item`, `set` and `transition` now share one `item_output.json` schema instead of a copy each.
+- Add the read-only `backlog://projects` MCP resource for the project catalog `list_projects` returns.
 - Remove `cmd/rdk` shim, `cli.RunShim`, `RDK_*` env fallbacks, and the `build:rdk` task (`jxz51q`).
 - Remove portal snapshot push (`rbg push`, `portal/`, `internal/config/`, `internal/pushstate/`, `contrib/systemd/`, `docs/guides/systemd.md`) and drop the `go.ralva.dev/ralvadocket/client` dependency; snapshot push now lives in `ralvadocket`'s unified `rdk` CLI (`rdk backlog push`).
 

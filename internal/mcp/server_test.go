@@ -12,8 +12,8 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var readToolNames = []string{"check", "get_item", "list_items", "list_projects"}
-var writeToolNames = []string{"add_item", "archive", "done", "drop", "reopen", "set", "start"}
+var readToolNames = []string{"check", "list_items", "list_projects"}
+var writeToolNames = []string{"add_item", "set", "transition"}
 
 // newRoot returns a backlog root with a project and one pending item.
 func newRoot(t *testing.T) string {
@@ -123,10 +123,12 @@ func TestReadTools(t *testing.T) {
 		t.Fatalf("list_items = %v", listed)
 	}
 
-	var item map[string]any
-	decodeStructured(t, call(t, cs, "get_item", map[string]any{"ref": "aaaaaa"}), &item)
-	if item["title"] != "First item" || item["body"] != "First body.\n" {
-		t.Fatalf("get_item = %v", item)
+	var one struct {
+		Items []map[string]any `json:"items"`
+	}
+	decodeStructured(t, call(t, cs, "list_items", map[string]any{"ids": []string{"aaaaaa"}}), &one)
+	if len(one.Items) != 1 || one.Items[0]["title"] != "First item" || one.Items[0]["body"] != "First body.\n" {
+		t.Fatalf("list_items by id = %v", one)
 	}
 
 	var projects struct {
@@ -152,7 +154,6 @@ func TestStructuredContentIsAnObject(t *testing.T) {
 
 	args := map[string]map[string]any{
 		"check":         {},
-		"get_item":      {"ref": "aaaaaa"},
 		"list_items":    {},
 		"list_projects": {},
 	}
@@ -179,9 +180,9 @@ func TestWriteToolsChangeTheBacklog(t *testing.T) {
 	id, _ := added["id"].(string)
 
 	var started map[string]any
-	decodeStructured(t, call(t, cs, "start", map[string]any{"ref": id}), &started)
+	decodeStructured(t, call(t, cs, "transition", map[string]any{"ref": id, "action": "start"}), &started)
 	if started["state"] != "active" {
-		t.Fatalf("start = %v", started)
+		t.Fatalf("transition start = %v", started)
 	}
 
 	var set map[string]any
@@ -196,7 +197,7 @@ func TestLibraryErrorsReachTheAgentAsSafeText(t *testing.T) {
 	root := newRoot(t)
 	cs := connect(t, Options{Root: root})
 
-	res := call(t, cs, "get_item", map[string]any{"ref": "zzzzzz"})
+	res := call(t, cs, "transition", map[string]any{"ref": "zzzzzz", "action": "start"})
 	if !res.IsError {
 		t.Fatal("unknown item should be a tool error")
 	}
@@ -204,13 +205,44 @@ func TestLibraryErrorsReachTheAgentAsSafeText(t *testing.T) {
 		t.Fatalf("error text leaks the backlog path: %q", text)
 	}
 
-	res = call(t, cs, "start", map[string]any{"ref": "aaaaaa"})
+	res = call(t, cs, "transition", map[string]any{"ref": "aaaaaa", "action": "start"})
 	if res.IsError {
 		t.Fatalf("start of a pending item should succeed: %s", resultText(res))
 	}
-	res = call(t, cs, "start", map[string]any{"ref": "aaaaaa"})
+	res = call(t, cs, "transition", map[string]any{"ref": "aaaaaa", "action": "start"})
 	if !res.IsError {
 		t.Fatal("starting an active item should be a tool error")
+	}
+}
+
+func TestTransitionActions(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, Options{Root: newRoot(t)})
+
+	var added map[string]any
+	decodeStructured(t, call(t, cs, "add_item", map[string]any{"title": "Walk", "section": "api"}), &added)
+	id, _ := added["id"].(string)
+
+	steps := []struct {
+		action string
+		state  string
+	}{
+		{"start", "active"},
+		{"done", "done"},
+		{"reopen", "pending"},
+		{"archive", "archive"},
+		{"reopen", "pending"},
+		{"drop", "archive"},
+	}
+	for _, step := range steps {
+		var got map[string]any
+		decodeStructured(t, call(t, cs, "transition", map[string]any{"ref": id, "action": step.action}), &got)
+		if got["state"] != step.state {
+			t.Fatalf("transition %s = %v, want state %s", step.action, got, step.state)
+		}
+		if step.action == "drop" && got["resolution"] != "dropped" {
+			t.Fatalf("drop resolution = %v", got["resolution"])
+		}
 	}
 }
 
@@ -221,8 +253,41 @@ func TestArgumentsAreValidatedBeforeTheLibrary(t *testing.T) {
 	if res := call(t, cs, "list_items", map[string]any{"states": []string{"later"}}); !res.IsError {
 		t.Fatal("a state outside the enum should be rejected")
 	}
-	if res := call(t, cs, "get_item", map[string]any{"ref": "#aaaaaa"}); !res.IsError {
+	if res := call(t, cs, "transition", map[string]any{"ref": "#aaaaaa", "action": "start"}); !res.IsError {
 		t.Fatal("a malformed reference should be rejected")
+	}
+	if res := call(t, cs, "transition", map[string]any{"ref": "aaaaaa", "action": "later"}); !res.IsError {
+		t.Fatal("an action outside the enum should be rejected")
+	}
+}
+
+func TestProjectsResource(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, Options{Root: newRoot(t)})
+
+	list, err := cs.ListResources(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Resources) != 1 || list.Resources[0].URI != uriProjects {
+		t.Fatalf("resources = %v", list.Resources)
+	}
+
+	read, err := cs.ReadResource(context.Background(), &sdk.ReadResourceParams{URI: uriProjects})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(read.Contents) != 1 || read.Contents[0].MIMEType != "application/json" {
+		t.Fatalf("contents = %v", read.Contents)
+	}
+	var projects struct {
+		Projects []map[string]any `json:"projects"`
+	}
+	if err := json.Unmarshal([]byte(read.Contents[0].Text), &projects); err != nil {
+		t.Fatal(err)
+	}
+	if len(projects.Projects) != 1 || projects.Projects[0]["slug"] != "ralvadeck" {
+		t.Fatalf("projects resource = %v", projects)
 	}
 }
 

@@ -1,5 +1,6 @@
 {
   "type": "object",
+  "title": "ItemOutput",
   "required": [
     "id",
     "project",
@@ -100,5 +101,5 @@
       "format": "date-time"
     }
   },
-  "$id": "https://ralvarez.dev/autobacklog/contracts/schema/mcp/done_output.json"
+  "$id": "https://ralvarez.dev/autobacklog/contracts/schema/mcp/item_output.json"
 }

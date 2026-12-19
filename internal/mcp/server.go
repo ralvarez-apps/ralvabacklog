@@ -31,7 +31,7 @@ var backlogMessages = mcpserver.Messages{
 	Invalid:      "Rejected: the arguments do not match this backlog's rules.",
 	NotFound:     "Not found: no item or project matches that reference.",
 	Conflict:     "Conflict: that id or migration target is already taken.",
-	Precondition: "Not allowed from the item's current state. Check its state with get_item and retry.",
+	Precondition: "Not allowed from the item's current state. Check its state with list_items and retry.",
 	Unavailable:  "The backlog is busy (another write holds the lock). Try again shortly.",
 }
 
@@ -52,6 +52,9 @@ type Options struct {
 type tool struct {
 	spec    mcpserver.ToolSpec
 	handler mcpserver.Handler
+	// output names the shared output schema when it is not <name>_output.json,
+	// so tools that return the same item shape advertise one schema, not copies.
+	output string
 }
 
 // NewServer builds the MCP server. Read tools are always registered. Write tools
@@ -75,7 +78,11 @@ func NewServer(opts Options) (*mcpserver.Server, error) {
 		if err != nil {
 			return nil, err
 		}
-		out, err := schemas.Output(t.spec.Name)
+		output := t.output
+		if output == "" {
+			output = t.spec.Name
+		}
+		out, err := schemas.Output(output)
 		if err != nil {
 			return nil, err
 		}
@@ -83,5 +90,6 @@ func NewServer(opts Options) (*mcpserver.Server, error) {
 			return nil, err
 		}
 	}
+	h.registerResources(srv)
 	return srv, nil
 }

@@ -22,75 +22,68 @@ type handlers struct {
 
 func (h *handlers) readTools() []tool {
 	return []tool{
-		{mcpserver.ToolSpec{
-			Name: "list_projects", Title: "List projects", ReadOnly: true, Idempotent: true,
-			Description: "The project of this backlog and its sections." + dataNote,
-		}, h.listProjects},
 		{
-			mcpserver.ToolSpec{
+			spec: mcpserver.ToolSpec{
+				Name: "list_projects", Title: "List projects", ReadOnly: true, Idempotent: true,
+				Description: "The project of this backlog and its sections." + dataNote,
+			},
+			handler: h.listProjects,
+		},
+		{
+			spec: mcpserver.ToolSpec{
 				Name:        "list_items",
 				Title:       "List items",
 				ReadOnly:    true,
 				Idempotent:  true,
-				Description: "Items of the backlog, filtered by state, priority, section, topic or blocked state, in state order then id." + dataNote,
+				Description: "Items of the backlog, filtered by id, state, priority, section, topic or blocked state, in state order then id." + dataNote,
 			},
-			h.listItems,
+			handler: h.listItems,
 		},
-		{mcpserver.ToolSpec{
-			Name: "get_item", Title: "Get item", ReadOnly: true, Idempotent: true,
-			Description: "One item by reference: an id such as k7f3qz, or project#id for another project." + dataNote,
-		}, h.getItem},
 		{
-			mcpserver.ToolSpec{
+			spec: mcpserver.ToolSpec{
 				Name:        "check",
 				Title:       "Check backlog",
 				ReadOnly:    true,
 				Idempotent:  true,
 				Description: "Validate the backlog. Fails with the first kind of problem found, not the full list." + dataNote,
 			},
-			h.check,
+			handler: h.check,
 		},
 	}
 }
 
+// itemOutputSchema is the shared output schema of every tool that returns one item.
+const itemOutputSchema = "item"
+
 func (h *handlers) writeTools() []tool {
 	return []tool{
 		{
-			mcpserver.ToolSpec{
+			spec: mcpserver.ToolSpec{
 				Name:        "add_item",
 				Title:       "Add item",
 				Description: "Create an item in pending with a random id. The section must be declared in project.md." + dataNote,
 			},
-			h.addItem,
+			handler: h.addItem,
+			output:  itemOutputSchema,
 		},
-		{mcpserver.ToolSpec{
-			Name: "start", Title: "Start item",
-			Description: "Move an item from pending to active." + dataNote,
-		}, h.transition(backlog.Start)},
-		{mcpserver.ToolSpec{
-			Name: "done", Title: "Finish item",
-			Description: "Move an item from pending or active to done." + dataNote,
-		}, h.transition(backlog.Done)},
-		{mcpserver.ToolSpec{
-			Name: "reopen", Title: "Reopen item",
-			Description: "Move a done or archived item back to pending and clear its resolution." + dataNote,
-		}, h.transition(backlog.Reopen)},
-		{mcpserver.ToolSpec{
-			Name: "archive", Title: "Archive item",
-			Description: "Move an item from pending, active or done to archive." + dataNote,
-		}, h.transition(backlog.Archive)},
-		{mcpserver.ToolSpec{
-			Name: "drop", Title: "Drop item",
-			Description: "Archive an item as dropped (resolution: dropped)." + dataNote,
-		}, h.transition(backlog.Drop)},
 		{
-			mcpserver.ToolSpec{
+			spec: mcpserver.ToolSpec{
+				Name:        "transition",
+				Title:       "Move item",
+				Description: "Move an item between states; action picks the move and its allowed source states." + dataNote,
+			},
+			handler: h.transition,
+			output:  itemOutputSchema,
+		},
+		{
+			spec: mcpserver.ToolSpec{
 				Name:        "set",
 				Title:       "Set item fields",
 				Idempotent:  true,
 				Description: "Change priority, section, topics, blockers or related items. Only the fields given change; the body and the state do not." + dataNote,
 			},
-			h.set,
+			handler: h.set,
+			output:  itemOutputSchema,
 		},
 	}
 }
@@ -117,6 +110,7 @@ func (h *handlers) listItems(ctx context.Context, raw json.RawMessage) (any, err
 		return nil, err
 	}
 	items, err := h.reader.List(ctx, h.root, backlog.Filter{
+		IDs:        a.Ids,
 		States:     states(a.States),
 		Priorities: priorities(a.Priorities),
 		Section:    derefString(a.Section),
@@ -131,18 +125,6 @@ func (h *handlers) listItems(ctx context.Context, raw json.RawMessage) (any, err
 		out = append(out, listOutputItem(items[i]))
 	}
 	return mcpschemas.ListItemsOutput{Items: out}, nil
-}
-
-func (h *handlers) getItem(ctx context.Context, raw json.RawMessage) (any, error) {
-	ref, err := refFrom(raw)
-	if err != nil {
-		return nil, err
-	}
-	it, err := h.reader.Get(ctx, h.root, ref)
-	if err != nil {
-		return nil, backlog.Classify(err)
-	}
-	return outputItem(it), nil
 }
 
 func (h *handlers) check(_ context.Context, _ json.RawMessage) (any, error) {
@@ -176,19 +158,34 @@ func (h *handlers) addItem(_ context.Context, raw json.RawMessage) (any, error) 
 	return outputItem(it), nil
 }
 
-// transition builds the handler of a tool that moves one item between states.
-func (h *handlers) transition(op func(string, backlog.Ref) (backlog.Item, error)) mcpserver.Handler {
-	return func(_ context.Context, raw json.RawMessage) (any, error) {
-		ref, err := refFrom(raw)
-		if err != nil {
-			return nil, err
-		}
-		it, err := op(h.root, ref)
-		if err != nil {
-			return nil, backlog.Classify(err)
-		}
-		return outputItem(it), nil
+// transitionOps maps the action of the transition tool to its library operation.
+var transitionOps = map[mcpschemas.TransitionArgumentsAction]func(string, backlog.Ref) (backlog.Item, error){
+	mcpschemas.TransitionArgumentsActionStart:   backlog.Start,
+	mcpschemas.TransitionArgumentsActionDone:    backlog.Done,
+	mcpschemas.TransitionArgumentsActionReopen:  backlog.Reopen,
+	mcpschemas.TransitionArgumentsActionArchive: backlog.Archive,
+	mcpschemas.TransitionArgumentsActionDrop:    backlog.Drop,
+}
+
+// transition moves one item between states, with the action picking the move.
+func (h *handlers) transition(_ context.Context, raw json.RawMessage) (any, error) {
+	var a mcpschemas.TransitionArguments
+	if err := decode(raw, &a); err != nil {
+		return nil, err
 	}
+	op, ok := transitionOps[a.Action]
+	if !ok {
+		return nil, invalid("/action", fmt.Sprintf("unknown action %q", a.Action))
+	}
+	ref, err := parseRef(a.Ref)
+	if err != nil {
+		return nil, err
+	}
+	it, err := op(h.root, ref)
+	if err != nil {
+		return nil, backlog.Classify(err)
+	}
+	return outputItem(it), nil
 }
 
 // setArgs uses pointers so an absent field means "no change", and an empty list
@@ -226,15 +223,6 @@ func (h *handlers) set(_ context.Context, raw json.RawMessage) (any, error) {
 		return nil, backlog.Classify(err)
 	}
 	return outputItem(it), nil
-}
-
-// refFrom decodes the ref argument of a tool and parses it.
-func refFrom(raw json.RawMessage) (backlog.Ref, error) {
-	var a mcpschemas.GetItemArguments
-	if err := decode(raw, &a); err != nil {
-		return backlog.Ref{}, err
-	}
-	return parseRef(a.Ref)
 }
 
 // parseRef accepts "<id>" or "<project>#<id>". A malformed reference is an
@@ -275,14 +263,14 @@ func invalid(pointer, message string) error {
 
 // outputItem converts a library item to the generated single-item output model.
 // Every list field is non-nil, so the output matches its schema.
-func outputItem(it backlog.Item) mcpschemas.GetItemOutputJson {
-	out := mcpschemas.GetItemOutputJson{
+func outputItem(it backlog.Item) mcpschemas.ItemOutput {
+	out := mcpschemas.ItemOutput{
 		ID:        it.ID,
 		Project:   it.Project,
 		Title:     it.Title,
-		Priority:  mcpschemas.GetItemOutputJsonPriority(it.Priority),
+		Priority:  mcpschemas.ItemOutputPriority(it.Priority),
 		Section:   it.Section,
-		State:     mcpschemas.GetItemOutputJsonState(it.State),
+		State:     mcpschemas.ItemOutputState(it.State),
 		Path:      it.Path,
 		Topics:    nonNil(it.Topics),
 		BlockedBy: nonNil(it.BlockedBy),
@@ -291,7 +279,7 @@ func outputItem(it backlog.Item) mcpschemas.GetItemOutputJson {
 		Blocked:   it.Blocked,
 	}
 	if it.Resolution != "" {
-		resolution := mcpschemas.GetItemOutputJsonResolution(it.Resolution)
+		resolution := mcpschemas.ItemOutputResolution(it.Resolution)
 		out.Resolution = &resolution
 	}
 	if !it.CreatedAt.IsZero() {
