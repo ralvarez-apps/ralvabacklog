@@ -25,7 +25,7 @@ func (h *handlers) readTools() []tool {
 		{
 			spec: mcpserver.ToolSpec{
 				Name: "list_projects", Title: "List projects", ReadOnly: true, Idempotent: true,
-				Description: "The project of this backlog and its sections." + dataNote,
+				Description: "The project of this backlog and its sections.",
 			},
 			handler: h.listProjects,
 		},
@@ -35,7 +35,7 @@ func (h *handlers) readTools() []tool {
 				Title:       "List items",
 				ReadOnly:    true,
 				Idempotent:  true,
-				Description: "Items of the backlog, filtered by id, state, priority, section, topic or blocked state, in state order then id." + dataNote,
+				Description: "Items of the backlog, filtered by id, state, priority, section, topic or blocked state, in state order then id.",
 			},
 			handler: h.listItems,
 		},
@@ -45,7 +45,7 @@ func (h *handlers) readTools() []tool {
 				Title:       "Check backlog",
 				ReadOnly:    true,
 				Idempotent:  true,
-				Description: "Validate the backlog. Fails with the first kind of problem found, not the full list." + dataNote,
+				Description: "Validate the backlog. Fails with the first kind of problem found, not the full list.",
 			},
 			handler: h.check,
 		},
@@ -61,7 +61,7 @@ func (h *handlers) writeTools() []tool {
 			spec: mcpserver.ToolSpec{
 				Name:        "add_item",
 				Title:       "Add item",
-				Description: "Create items in pending with a random id. The section must be declared in project.md. Pass the single fields for one item, or items for a batch that reports one result per element." + dataNote,
+				Description: "Create items in pending with a random id. The section must be declared in project.md. Pass the single fields for one item, or items for a batch that reports one result per element.",
 			},
 			handler: h.addItem,
 			output:  itemOutputSchema,
@@ -70,7 +70,7 @@ func (h *handlers) writeTools() []tool {
 			spec: mcpserver.ToolSpec{
 				Name:        "transition",
 				Title:       "Move item",
-				Description: "Move items between states; action picks the move and its allowed source states. Pass ref and action for one item, or items for a batch that reports one result per element." + dataNote,
+				Description: "Move items between states; action picks the move and its allowed source states. Pass ref and action for one item, or items for a batch that reports one result per element.",
 			},
 			handler: h.transition,
 			output:  itemOutputSchema,
@@ -80,7 +80,7 @@ func (h *handlers) writeTools() []tool {
 				Name:        "set",
 				Title:       "Set item fields",
 				Idempotent:  true,
-				Description: "Change priority, section, topics, blockers or related items. Only the fields given change; the body and the state do not. Pass ref and fields for one item, or items for a batch that reports one result per element." + dataNote,
+				Description: "Change priority, section, topics, blockers or related items. Only the fields given change; the body and the state do not. Pass ref and fields for one item, or items for a batch that reports one result per element.",
 			},
 			handler: h.set,
 			output:  itemOutputSchema,
@@ -120,9 +120,10 @@ func (h *handlers) listItems(ctx context.Context, raw json.RawMessage) (any, err
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}
+	includeBody := a.IncludeBody != nil && *a.IncludeBody
 	out := make([]mcpschemas.ListItemsOutputItemsElem, 0, len(items))
 	for i := range items {
-		out = append(out, listOutputItem(items[i]))
+		out = append(out, listOutputItem(items[i], includeBody))
 	}
 	return mcpschemas.ListItemsOutput{Items: out}, nil
 }
@@ -445,8 +446,9 @@ func outputItem(it backlog.Item) mcpschemas.ItemOutput {
 	return out
 }
 
-// listOutputItem is outputItem for the list wrapper's element type.
-func listOutputItem(it backlog.Item) mcpschemas.ListItemsOutputItemsElem {
+// listOutputItem is outputItem for the list wrapper's element type. The body is
+// left out unless includeBody is set.
+func listOutputItem(it backlog.Item, includeBody bool) mcpschemas.ListItemsOutputItemsElem {
 	out := mcpschemas.ListItemsOutputItemsElem{
 		ID:        it.ID,
 		Project:   it.Project,
@@ -458,8 +460,10 @@ func listOutputItem(it backlog.Item) mcpschemas.ListItemsOutputItemsElem {
 		Topics:    nonNil(it.Topics),
 		BlockedBy: nonNil(it.BlockedBy),
 		Related:   nonNil(it.Related),
-		Body:      it.Body,
 		Blocked:   it.Blocked,
+	}
+	if includeBody {
+		out.Body = it.Body
 	}
 	if it.Resolution != "" {
 		resolution := mcpschemas.ListItemsOutputItemsElemResolution(it.Resolution)

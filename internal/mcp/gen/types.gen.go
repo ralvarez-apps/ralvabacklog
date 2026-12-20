@@ -177,6 +177,9 @@ type ListItemsArguments struct {
 	// Only these item ids. Reads one item or several in one call.
 	Ids []string `json:"ids,omitempty"`
 
+	// Include each item's markdown body. Default false.
+	IncludeBody *bool `json:"include_body,omitempty"`
+
 	// Priorities corresponds to the JSON schema field "priorities".
 	Priorities []ListItemsArgumentsPrioritiesElem `json:"priorities,omitempty"`
 

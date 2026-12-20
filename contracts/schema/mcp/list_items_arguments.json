@@ -47,6 +47,10 @@
     "blocked": {
       "type": "boolean",
       "description": "true: only blocked items; false: only unblocked items."
+    },
+    "include_body": {
+      "type": "boolean",
+      "description": "Include each item's markdown body. Default false."
     }
   },
   "title": "ListItemsArguments",
