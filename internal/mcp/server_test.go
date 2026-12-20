@@ -473,3 +473,23 @@ func resultText(res *sdk.CallToolResult) string {
 	}
 	return b.String()
 }
+
+func TestTransitionDeclaresDestructive(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, Options{Root: newRoot(t)})
+	res, err := cs.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range res.Tools {
+		if tool.Name != "transition" {
+			continue
+		}
+		if tool.Annotations == nil || tool.Annotations.DestructiveHint == nil ||
+			!*tool.Annotations.DestructiveHint {
+			t.Fatalf("transition annotations = %+v, want destructive", tool.Annotations)
+		}
+		return
+	}
+	t.Fatal("transition is not registered")
+}

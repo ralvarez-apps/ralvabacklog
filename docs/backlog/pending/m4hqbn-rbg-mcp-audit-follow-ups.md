@@ -13,3 +13,5 @@ Follow-up of the MCP audit in ~/Dev/active/mcp-audits/2026-12-20/rbg.md.
 3. No merges, batches, prompts or resources.
 
 Status 2026-12-20: `list_items` gained `include_body` (default false) and the repeated `dataNote` left the 6 tool descriptions (kept once in instructions). Nothing remains.
+
+Status 2026-12-20: `transition` now declares destructive (it can `drop`); test added. Nothing else remains.

@@ -70,6 +70,7 @@ func (h *handlers) writeTools() []tool {
 			spec: mcpserver.ToolSpec{
 				Name:        "transition",
 				Title:       "Move item",
+				Destructive: true,
 				Description: "Move items between states; action picks the move and its allowed source states. Pass ref and action for one item, or items for a batch that reports one result per element.",
 			},
 			handler: h.transition,
