@@ -10,7 +10,7 @@ import (
 	"go.ralva.dev/lib/mcpserver"
 
 	"go.ralva.dev/ralvabacklog/backlog"
-	mcpschemas "go.ralva.dev/ralvabacklog/internal/mcp/gen"
+	mcpschemas "go.ralva.dev/ralvabacklog/contracts/gen/go/mcp"
 )
 
 // handlers drive backlog for each tool. Every handler returns its library

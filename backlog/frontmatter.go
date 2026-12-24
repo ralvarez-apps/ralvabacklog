@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	backlogschema "go.ralva.dev/ralvabacklog/internal/gen/backlog"
+	backlogschema "go.ralva.dev/ralvabacklog/contracts/gen/go/backlog"
 
 	"gopkg.in/yaml.v3"
 )

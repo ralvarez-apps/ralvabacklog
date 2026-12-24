@@ -3,7 +3,7 @@
 
 go-jsonschema reads JSON Schema; the repo keeps the schemas in YAML. Convert each
 one to a temporary JSON file, then generate one Go package into
-internal/gen/backlog.
+contracts/gen/go/backlog.
 """
 
 import json
@@ -15,7 +15,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = REPO / "contracts" / "yaml"
-OUT = REPO / "internal" / "gen" / "backlog" / "models.gen.go"
+OUT = REPO / "contracts" / "gen" / "go" / "backlog" / "models.gen.go"
 SCHEMAS = ("item.schema.yaml", "project.schema.yaml")
 
 
