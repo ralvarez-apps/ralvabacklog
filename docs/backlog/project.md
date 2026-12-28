@@ -4,4 +4,5 @@ name: ralvabacklog
 sections:
     - ralvabacklog
     - autobacklog
+    - diagrams
 ---
