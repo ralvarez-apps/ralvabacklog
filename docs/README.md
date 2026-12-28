@@ -26,3 +26,14 @@ ADRs 0001, 0003 and 0007 were written in `ralvadocket` and moved here with their
 - Frontmatter on every document, except this README.
 - Relative links.
 - Validate with `task docs:lint`.
+
+## Diagrams
+
+Three surfaces, one diagram per surface. A diagram that belongs to a doc page is an
+inline fenced Mermaid block (GitHub renders fences in place); a diagram browsed on its
+own is a `.mmd` file (GitHub renders `.mmd` file views natively); a complex layout is a
+`.d2` source rendered to `.svg` and committed. Commit source and rendered `.svg`
+together; edit the source, never the SVG; never gitignore the `.svg`. Render with
+`task docs:diagrams` (d2 required; mmdc optional for local `.mmd` exports). Sources
+live under `docs/diagrams/`; group into domain subfolders as they grow. Conventions:
+the d2-architect skill.
