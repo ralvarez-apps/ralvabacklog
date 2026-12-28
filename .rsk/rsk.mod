@@ -10,6 +10,7 @@ pinned = ["rsk-guide", "commit-author", "docs-architect", "token-economy", "repo
   cli-tool-architect = "*"
   comment-hygiene = "*"
   commit-author = "*"
+  d2-architect = "*"
   docs-architect = "*"
   go-architect = "*"
   grpc-architect = "*"
