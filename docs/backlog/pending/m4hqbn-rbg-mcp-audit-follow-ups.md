@@ -5,7 +5,7 @@ section: ralvabacklog
 topics:
     - mcp
 ---
-Follow-up of the MCP audit in ~/Dev/active/mcp-audits/2026-12-20/rbg.md.
+Follow-up of the MCP audit in ~/Dev/active/projects/ralvarez-apps/ralvabacklog/docs/reviews/2026-12-20-rbg.md.
 
 ## Recommendation
 1. Add an include-body/details flag to list_items.
