@@ -22,6 +22,7 @@ jobs:
         working-directory: site
     env:
       NODE_AUTH_TOKEN: ${{ secrets.GH_PRIVATE_MODULES_TOKEN }}
+      SITE_URL: ${{ vars.SITE_HOST && format('https://{0}', vars.SITE_HOST) || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

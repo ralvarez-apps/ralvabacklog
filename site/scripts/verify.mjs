@@ -15,6 +15,7 @@ import { chromePath } from './chrome.mjs';
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(SITE, 'dist');
 const AXE_SRC = readFileSync(join(SITE, 'node_modules/axe-core/axe.min.js'), 'utf8');
+const GENERATED = JSON.parse(readFileSync(join(SITE, 'src/data/generated.json'), 'utf8'));
 
 const ROUTES = ['/', '/concepts', '/quickstart', '/cli', '/mcp', '/contracts', '/changelog'];
 const MIME = {
@@ -103,7 +104,10 @@ try {
   const doneHeading = await page.locator('.scene-inspector__title').textContent();
   if (doneHeading !== 'done/') failures.push(`States chip did not select done/: ${doneHeading}`);
   const doneCount = await page.locator('.scene-items__count').textContent();
-  if (doneCount !== '21') failures.push(`done/ item count mismatch: ${doneCount}`);
+  const expectedDone = String(GENERATED.stateCounts.done);
+  if (doneCount !== expectedDone) {
+    failures.push(`done/ item count mismatch: ${doneCount} (expected ${expectedDone})`);
+  }
 
   await page.getByRole('button', { name: 'reopen', exact: true }).click();
   await page.waitForTimeout(100);
