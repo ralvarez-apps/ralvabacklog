@@ -29,6 +29,10 @@ __pycache__/
 # Local agent config
 .claude/
 
+# rsk skill links (generated; rsk.lock pins them)
+.opencode/
+.agents/skills/
+
 # OS
 .DS_Store
 Thumbs.db

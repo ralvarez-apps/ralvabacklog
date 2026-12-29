@@ -1,13 +1,24 @@
 {
+  "instructions": [
+    ".rsk/SKILLS.md"
+  ],
   "mcp": {
     "servers": {
       "rbg": {
-        "type": "local",
         "command": [
           "rbg",
           "mcp",
           "--read-only"
-        ]
+        ],
+        "type": "local"
+      },
+      "rsk": {
+        "command": [
+          "rsk",
+          "mcp",
+          "--read-only"
+        ],
+        "type": "local"
       }
     }
   }

@@ -1,0 +1,65 @@
+version = 2
+
+[[skills]]
+  name = "rsk-guide"
+  version = "0.7.0"
+  source = "@ralvarez-ai/ralvaskills"
+  transport = "registry"
+
+[[skills]]
+  name = "@anthropics/skills/frontend-design"
+  version = ""
+  source = "@anthropics/skills"
+  transport = "git"
+  url = "https://github.com/anthropics/skills"
+  commit = "719bc4d770751e89b8937629f83a2f87bcdef070"
+  tree = "d79e2a5bb4df4a386c2adcdd9ab8709bba28c3f6"
+  path = "skills/frontend-design"
+
+[[skills]]
+  name = "landing-page-designer"
+  version = "1.5.0"
+  source = "@ralvarez-ai/ralvaskills"
+  transport = "registry"
+
+[[skills]]
+  name = "website-concept-designer"
+  version = "2.1.0"
+  source = "@ralvarez-ai/ralvaskills"
+  transport = "registry"
+
+[[skills]]
+  name = "ui-ux-architect"
+  version = "1.13.1"
+  source = "@ralvarez-ai/ralvaskills"
+  transport = "registry"
+
+[[skills]]
+  name = "react-architect"
+  version = "1.8.1"
+  source = "@ralvarez-ai/ralvaskills"
+  transport = "registry"
+
+[[skills]]
+  name = "typescript-architect"
+  version = "1.1.0"
+  source = "@ralvarez-ai/ralvaskills"
+  transport = "registry"
+
+[[skills]]
+  name = "seo-reviewer"
+  version = "1.0.2"
+  source = "@ralvarez-ai/ralvaskills"
+  transport = "registry"
+
+[[skills]]
+  name = "mockup-architect"
+  version = "1.8.0"
+  source = "@ralvarez-ai/ralvaskills"
+  transport = "registry"
+
+[[skills]]
+  name = "app-planner"
+  version = "2.2.0"
+  source = "@ralvarez-ai/ralvaskills"
+  transport = "registry"
