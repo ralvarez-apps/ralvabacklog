@@ -14,7 +14,7 @@ export const ROUTES: RouteMeta[] = [
     label: 'Home',
     title: 'rbg | go.ralva.dev/ralvabacklog',
     description:
-      'Per-item Markdown backlogs kept in git: one file per item, the folder is the state, dates come from git, and the CLI and local MCP server share one validated write path.',
+      'Per-item Markdown backlogs in git: one file per item, folder as state, dates from git, and CLI plus local MCP sharing one validated write path.',
     inHeader: false,
   },
   {
@@ -22,7 +22,7 @@ export const ROUTES: RouteMeta[] = [
     label: 'Concepts',
     title: 'Concepts | rbg',
     description:
-      'How rbg models a backlog: state folders, item frontmatter, random base32 ids, git-derived dates, one write path, locking, atomic renames, blockers and contracts.',
+      'How rbg models a backlog: state folders, frontmatter, base32 ids, git-derived dates, one write path, locking, atomic renames, blockers and contracts.',
     inHeader: true,
   },
   {
