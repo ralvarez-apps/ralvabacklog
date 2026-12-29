@@ -1,0 +1,140 @@
+/* Design tokens for go.ralva.dev/ralvabacklog.
+ *
+ * Tailwind is imported for @theme only: no utilities, no preflight.
+ * @ralvarez-ts/tokens provides the sharp square geometry and semantic status roles;
+ * this file is the ONLY stylesheet allowed to contain raw hex values.
+ */
+@import "tailwindcss/theme.css" layer(theme);
+@import "@ralvarez-ts/tokens/tokens.css";
+@import "@ralvarez-ts/tokens/sharp.css";
+@import "@ralvarez-ts/tokens/landing.css";
+
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/jetbrainsmono-latin.woff2") format("woff2");
+}
+
+:root {
+  --duration-1: 100ms;
+  --duration-2: 160ms;
+  --duration-3: 240ms;
+  --duration-panel: 180ms;
+  --duration-orbit: 22s;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --measure: 1200px;
+  --gutter: clamp(16px, 4vw, 36px);
+  --radius-panel: var(--radius-card);
+  --control-height-sm: 32px;
+  --control-height-md: 36px;
+  --control-height-lg: 44px;
+  --tab-indicator-height: 2px;
+  --brand-size-sm: 16px;
+  --brand-size-md: 24px;
+  --brand-size-lg: 34px;
+  --brand-size-xl: 48px;
+  --scene-height: clamp(380px, 52vw, 540px);
+  --scene-min-height: 380px;
+  --scene-desktop-min-height: 500px;
+  --scene-inspector-min: 310px;
+  --scene-badge-inset: 12px;
+  --z-scene-labels: 1;
+  --z-scene-hud: 2;
+  --surface-header: color-mix(in srgb, var(--surface-page) 90%, transparent);
+  --surface-overlay: color-mix(in srgb, var(--surface-page) 86%, transparent);
+  --surface-tag: color-mix(in srgb, var(--surface-page) 84%, transparent);
+  --code-bg: #0b100e;
+  --code-header: #111815;
+  --code-border: #26332d;
+  --code-ink: #e6efe9;
+  --code-muted: #93a89e;
+  --tok-kw: #6ee7b7;
+  --tok-fn: #34d399;
+  --tok-type: #7dd3fc;
+  --tok-str: #fcd34d;
+  --tok-num: #fca5a5;
+  --tok-flag: #6ee7b7;
+  --tok-var: #7dd3fc;
+  --tok-op: #a7f3d0;
+  --tok-punct: #9db0a6;
+  --tok-cmt: #8fa69b;
+  --copy-hover-bg: #26332d;
+  --copy-btn-bg: #17211c;
+  --copy-btn-border: #33463d;
+  --cli-active-bg: #12241c;
+  --danger-solid: #b42318;
+  --danger-ink: #ffffff;
+  --warn-solid: #d97706;
+  --warn-ink: #1a1000;
+}
+
+/* Strata — deep pine ink with an emerald signal (dark leads, warm paper light). */
+html:root[data-style][data-theme="dark"] {
+  color-scheme: dark;
+  --surface-page: #080d0b;
+  --surface-raised: #101714;
+  --surface-sunken: #050807;
+  --text-strong: #eef6f1;
+  --text-muted: #9db0a6;
+  --text-subtle: #7d9187;
+  --text-accent: #34d399;
+  --accent-solid: #34d399;
+  --accent-hover: #6ee7b7;
+  --on-accent: #04130c;
+  --accent-soft: rgba(52, 211, 153, 0.12);
+  --accent-border: rgba(52, 211, 153, 0.36);
+  --warn-soft: rgba(251, 191, 36, 0.12);
+  --warn-border: rgba(251, 191, 36, 0.36);
+  --warn-text: #fbbf24;
+  --danger-text: #f87171;
+  --border-subtle: #1c2823;
+  --border-control: #35463e;
+  --focus: #34d399;
+  --dot-grid: rgba(238, 246, 241, 0.07);
+  --split-second: #a7f3d0;
+  --shadow-console: 0 28px 64px -28px rgba(0, 0, 0, 0.85);
+  --state-pending: #fbbf24;
+  --state-active: #34d399;
+  --state-done: #60a5fa;
+  --state-archive: #94a3b8;
+}
+
+html:root[data-style][data-theme="light"] {
+  color-scheme: light;
+  --surface-page: #f7f5ef;
+  --surface-raised: #ffffff;
+  --surface-sunken: #edeae0;
+  --text-strong: #12201a;
+  --text-muted: #45574e;
+  --text-subtle: #52645b;
+  --text-accent: #047857;
+  --accent-solid: #047857;
+  --accent-hover: #065f46;
+  --on-accent: #ffffff;
+  --accent-soft: #e3f5ec;
+  --accent-border: rgba(4, 120, 87, 0.34);
+  --warn-soft: #fdf3e2;
+  --warn-border: rgba(146, 64, 14, 0.3);
+  --warn-text: #92400e;
+  --danger-text: #b42318;
+  --border-subtle: #dedacd;
+  --border-control: #b9b4a4;
+  --focus: #047857;
+  --dot-grid: rgba(18, 32, 26, 0.08);
+  --split-second: #065f46;
+  --shadow-console: 0 22px 48px -24px rgba(18, 32, 26, 0.16);
+  --state-pending: #b45309;
+  --state-active: #047857;
+  --state-done: #1d4ed8;
+  --state-archive: #5b6b77;
+}

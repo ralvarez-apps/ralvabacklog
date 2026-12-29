@@ -12,6 +12,7 @@ Out of scope: any server, web UI, mockups, database, or external reporting tools
 - Lint: `task lint`, `task lint:fmt`, `task fmt:check`, `task vet`
 - Docs and backlog: `task docs:lint`, `task backlog:check`
 - Everything the CI runs: `task ci` (see `docs/guides/ci-local.md`)
+- Site: `task site:install|dev|build|lint|check|deploy` (pnpm project in `site/`; see `site/README.md`)
 - Use this repo's own backlog: `go run ./cmd/rbg list --root docs/backlog`
 - `task scan:deps` — osv-scanner over every lockfile, all ecosystems (advisory; needs network).
 
@@ -24,6 +25,7 @@ Out of scope: any server, web UI, mockups, database, or external reporting tools
 - `contracts/yaml/`: JSON Schemas for item and `project.md` frontmatter, with shared fixtures.
 - `contracts/schema/mcp/`: argument and output schemas of the MCP tools, embedded in the Go package.
 - `internal/mcp/`: the MCP stdio server over the library (`rbg mcp`, `--read-only`).
+- `site/`: the public landing and documentation site (React 19 + Vite + Three.js 3D backlog explorer, prerendered to static routes on Cloudflare Workers static assets). Figures and the 3D scene read this repository's source and real backlog via `site/scripts/gen-data.mjs`.
 - `docs/`: see `docs/README.md`.
 
 ## Conventions
@@ -39,4 +41,4 @@ Out of scope: any server, web UI, mockups, database, or external reporting tools
 
 - **Always:** run `task ci` before calling a change done; keep new behavior behind the library, not in `cmd/` or `internal/mcp/`.
 - **Ask first:** moving or rewriting history, changing the item or project schema.
-- **Never:** add a server, a database, a web UI or mockups here; read files outside the configured roots; push or commit unless asked; commit a `go.work` or a `replace` that points at a worktree.
+- **Never:** add a server, a database, a live web UI or mockups here (the static public site lives in `site/`); read files outside the configured roots; push or commit unless asked; commit a `go.work` or a `replace` that points at a worktree.

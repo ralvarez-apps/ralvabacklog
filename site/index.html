@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-style="sharp" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>rbg | go.ralva.dev/ralvabacklog</title>
+    <meta
+      name="description"
+      content="Per-item Markdown backlogs kept in git: one file per item, the folder is the state, dates come from git, and the CLI and local MCP server share one validated write path."
+    />
+    <!--site-meta-->
+    <meta name="theme-color" content="#080d0b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f5ef" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      (function () {
+        var d = document.documentElement,
+          s = null;
+        try {
+          s = localStorage.getItem('rbg-theme');
+        } catch (e) {}
+        if (s !== 'light' && s !== 'dark') s = 'dark';
+        d.setAttribute('data-theme', s);
+        if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+          d.classList.add('has-motion');
+        d.classList.add('is-js');
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

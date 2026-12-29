@@ -32,6 +32,8 @@ bin/rbg mcp --root docs/backlog --read-only
 
 Guides: [Using the rbg CLI](docs/guides/rbg.md), [The rbg MCP server](docs/guides/rbg-mcp.md), [Running CI locally](docs/guides/ci-local.md).
 
+Site: [site/README.md](site/README.md) — the public landing and documentation site, including the interactive Three.js backlog explorer.
+
 ## License
 
 MIT: see [LICENSE](LICENSE).
