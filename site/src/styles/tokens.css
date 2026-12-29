@@ -76,6 +76,10 @@
   --danger-ink: #ffffff;
   --warn-solid: #d97706;
   --warn-ink: #1a1000;
+  --scrollbar-size: 10px;
+  --scrollbar-track: var(--surface-sunken);
+  --scrollbar-thumb: var(--border-control);
+  --scrollbar-thumb-hover: var(--accent-solid);
 }
 
 /* Strata — deep pine ink with an emerald signal (dark leads, warm paper light). */
