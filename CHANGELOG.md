@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 — 2026-12-29
 
 ### Added
 - `list_items` takes `include_body` (default false): a plain list returns each item's metadata and path without its markdown body.
