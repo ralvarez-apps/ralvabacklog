@@ -19,3 +19,9 @@ The site in `site/` is built and gated locally but not deployed. Publish it and 
 ## Done when
 
 The site is live at the chosen hostname and both site workflows pass from GitHub Actions.
+
+## Status 2026-12-29
+
+- Live at `https://rbg.ralva.dev` on Cloudflare Worker `ralvabacklog-site`; all 7 routes, strict CSP headers, `og.png`, `sitemap.xml` and canonical/OG URLs verified.
+- `check-site.yml` and `deploy-site.yml` both pass from GitHub Actions at `ddc3de5`.
+- `SITE_HOST` variable and required GitHub secrets configured; `site/.env` stays git-ignored.
