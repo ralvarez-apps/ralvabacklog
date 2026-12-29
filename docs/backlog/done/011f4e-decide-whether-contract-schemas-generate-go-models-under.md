@@ -22,4 +22,4 @@ Done when the decision is recorded here and, if generation was chosen, the gener
 
 The MCP handlers decode the generated argument models (`ListItemsArguments`, `GetItemArguments`, `AddItemArguments`) and return the generated `ListItemsOutput`/`ListProjectsOutput`/`GetItemOutputJson`/`CheckOutput`. The project frontmatter decoder and the migration writer use the generated `backlogschema.Project`; item frontmatter stays local because the generated `blocked_by`/`related` unions do not map to the library's string refs.
 
-Verified: `go test ./...` (174 tests), `task mcp:check`, `task contracts:check`. `task lint` only reports a pre-existing `errcheck` in `cmd/rdk/watch.go`.
+Verified: `go test ./...` (174 tests), `task mcp:check`, `task contracts:check`. `task lint` only reports a pre-existing `errcheck` in a watch command.

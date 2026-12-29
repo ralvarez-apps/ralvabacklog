@@ -19,5 +19,5 @@ and `Set`; `wrapcheck`'s `ignore-sigs` followed the rename, or the rule would ha
 `types.go` split into `item.go` and `project.go`.
 
 `gitdates.Dates` stays. The repetition is the `time.Time` and `url.URL` shape, and renaming the package to
-`gitlog` would falsify the path table of ADR 0009 the day after it landed; a package rename does not earn a
+`gitlog` would falsify the documented package layout the day after it landed; a package rename does not earn a
 second ADR.

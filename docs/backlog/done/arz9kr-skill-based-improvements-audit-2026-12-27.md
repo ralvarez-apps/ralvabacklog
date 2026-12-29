@@ -7,7 +7,7 @@ topics:
 ---
 Audit 2026-12-27 — Skill-based improvements.
 
-- `internal/cli/commands.go:22-23,38-39` `[]any` table rows — termkit `output.Table` API, leave as-is.
+- `internal/cli/commands.go:22-23,38-39` `[]any` table rows — the shared terminal `output.Table` helper, leave as-is.
 
 Source: repo-audit-2026-12-27/cluster reports
 

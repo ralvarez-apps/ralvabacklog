@@ -5,10 +5,9 @@ section: diagrams
 topics:
     - diagrams
 ---
-Audit 2026-12-27 (`~/Dev/active` diagram coverage): this repo has 11 ADRs. Nothing visual describes the architecture: the design docs and
-ADRs carry it as prose only.
+Audit 2026-12-27 (diagram coverage): nothing visual describes the architecture yet; the documentation carries it as prose only.
 Work:
-- read the design docs and draw the system architecture plus the 2-3 most
+- read the docs and draw the system architecture plus the 2-3 most
   load-bearing flows in `docs/diagrams/` (`.mmd` for simple, `.d2` for complex);
   commit each `.svg` and add `docs/diagrams/README.md`;
 - the pipeline task and rule are already in place;

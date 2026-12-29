@@ -11,4 +11,4 @@ topics:
 
 Decide whether generated code belongs under `contracts/gen/...` beside its source or stays with the Go code that consumes it, and write the answer down. If it stays, say so in `contracts/README.md` so the next reader does not move it.
 
-Compare with `ralvarez-apis/contracts` after d9fd3eb: sources under `<module>/proto` and `<module>/openapi`, generated code under `<module>/gen/{language}/{proto|openapi}`, one buf workspace, and a per-module generation task.
+Compare with the shared contracts layout of the sibling API repos: sources under `<module>/proto` and `<module>/openapi`, generated code under `<module>/gen/{language}/{proto|openapi}`, one buf workspace, and a per-module generation task.
