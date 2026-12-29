@@ -1,7 +1,7 @@
 ---
 title: Pin the go-jsonschema generator used for the contract models
 priority: p3
-section: autobacklog
+section: ralvabacklog
 topics:
     - codegen
 ---

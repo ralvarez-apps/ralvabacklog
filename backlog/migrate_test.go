@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const legacyList = `# finance-platform-bus backlog
+const legacyList = `# example-project backlog
 
 ## Doing
 
@@ -149,7 +149,7 @@ func TestParseListLaterIsPending(t *testing.T) {
 func TestParseListWrappedLineIsBodyNotTitle(t *testing.T) {
 	t.Parallel()
 	src := "## Later\n\n" +
-		"- [ ] One module host: move the imports  #ralvadocket\n" +
+		"- [ ] One module host: move the imports  #platform\n" +
 		"  queue R153 decides the host  P3\n" +
 		"  plan: [platform queue](../../identity-service/docs/backlog/platform.md)\n"
 	items, err := ParseList(src)
@@ -163,7 +163,7 @@ func TestParseListWrappedLineIsBodyNotTitle(t *testing.T) {
 	if it.Title != "One module host: move the imports" {
 		t.Fatalf("title = %q", it.Title)
 	}
-	if it.Priority != P2 || len(it.Topics) != 1 || it.Topics[0] != "ralvadocket" {
+	if it.Priority != P2 || len(it.Topics) != 1 || it.Topics[0] != "platform" {
 		t.Fatalf("only the first line sets priority and topics: %+v", it)
 	}
 	want := "queue R153 decides the host  P3\nplan: [platform queue](../../identity-service/docs/backlog/platform.md)\n"

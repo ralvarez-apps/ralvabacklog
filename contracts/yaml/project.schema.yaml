@@ -1,7 +1,7 @@
 # JSON Schema (draft 2020-12) for docs/backlog/project.md (frontmatter only).
-# Source: ADR-0003. The body is an optional free-text description.
+# The body is an optional free-text description.
 $schema: https://json-schema.org/draft/2020-12/schema
-$id: https://ralvarez.dev/autobacklog/contracts/project.schema.json
+$id: https://ralvarez.dev/ralvabacklog/contracts/project.schema.json
 title: Project
 description: Identity of a repo with a backlog. It holds no items.
 type: object

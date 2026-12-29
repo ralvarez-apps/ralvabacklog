@@ -2,7 +2,7 @@
 status: active
 project: ralvabacklog
 date: 2026-11-01
-related: [guides/rbg.md, adr/0003-random-id-and-item-schema.md, adr/0007-the-mcp-server-is-a-subcommand.md, adr/0014-rename-to-ralvabacklog-and-rbg.md]
+related: [guides/rbg.md]
 ---
 
 # The rbg MCP server
@@ -10,7 +10,7 @@ related: [guides/rbg.md, adr/0003-random-id-and-item-schema.md, adr/0007-the-mcp
 `rbg mcp` serves the backlog to an agent over MCP, on stdio. It is the same
 library as the rest of the CLI (`backlog`), so an agent and a person get the
 same rules and the same errors. The server code lives in `internal/mcp/`; `rbg
-mcp` is only the entry point (ADR 0007, ADR 0014).
+mcp` is only the entry point.
 
 ## Run it
 

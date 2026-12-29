@@ -1,6 +1,6 @@
 # Contracts (YAML)
 
-Machine-readable schemas for the frontmatter of the backlog files. The rules and the reasons behind them are in [ADR-0003](../../docs/adr/0003-random-id-and-item-schema.md).
+Machine-readable schemas for the frontmatter of the backlog files.
 
 | File | Validates |
 |---|---|
@@ -11,4 +11,4 @@ They are JSON Schema (draft 2020-12) written in YAML. The schemas validate the d
 
 `examples/` holds valid and invalid documents for tests. Files named `valid-*` must pass, and files named `invalid-*` must fail.
 
-Changing a schema changes the format, so it needs an ADR first.
+Changing a schema changes the format, so it needs fixtures and a CHANGELOG line.

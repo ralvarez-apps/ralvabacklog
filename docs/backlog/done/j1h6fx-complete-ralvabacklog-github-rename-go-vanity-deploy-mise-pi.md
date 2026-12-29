@@ -9,7 +9,7 @@ topics:
 related:
     - ralvadocket#s70vyv
 ---
-Complete the external cut-over after renaming `go.ralva.dev/autobacklog` (`rdk`) to `go.ralva.dev/ralvabacklog` (`rbg`, [ADR 0014](../../adr/0014-rename-to-ralvabacklog-and-rbg.md)):
+Complete the external cut-over after renaming `go.ralva.dev/autobacklog` (`rdk`) to `go.ralva.dev/ralvabacklog` (`rbg`, ADR 0014):
 
 1. Commit, push, and deploy `ralvarez-infra/go-vanity` (`wrangler deploy`) so `go.ralva.dev/ralvabacklog` resolves.
 2. Commit `ralvabacklog` changes, rename the GitHub repository `ralvarez-apps/autobacklog` -> `ralvarez-apps/ralvabacklog`, `mv` the local checkout directory and update its `origin` remote, then tag and push.

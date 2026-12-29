@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// The id is a random 6-character prefix in Crockford base32, lowercase (ADR-0003).
+// The id is a random 6-character prefix in Crockford base32, lowercase.
 // 256 is a multiple of 32, so mapping one random byte to one symbol is unbiased.
 const (
 	idAlphabet = "0123456789abcdefghjkmnpqrstvwxyz"

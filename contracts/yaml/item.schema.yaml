@@ -1,8 +1,8 @@
 # JSON Schema (draft 2020-12) for the frontmatter of a backlog item,
-# docs/backlog/<state>/<id>-<slug>.md. Source: ADR-0003.
+# docs/backlog/<state>/<id>-<slug>.md.
 # Validates the decoded frontmatter, not the file. The body is free.
 $schema: https://json-schema.org/draft/2020-12/schema
-$id: https://ralvarez.dev/autobacklog/contracts/item.schema.json
+$id: https://ralvarez.dev/ralvabacklog/contracts/item.schema.json
 title: Item
 description: Frontmatter of a backlog item. The folder defines the state; dates come from git.
 type: object
@@ -41,7 +41,7 @@ properties:
     type: string
     enum: [dropped]
 $defs:
-  # Random 6-character id: base32 (Crockford), lowercase. See ADR-0003.
+  # Random 6-character id: base32 (Crockford), lowercase.
   id:
     type: string
     pattern: '^[0-9a-hjkmnp-tv-z]{6}$'

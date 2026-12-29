@@ -2,14 +2,14 @@
 status: active
 project: ralvabacklog
 date: 2026-11-01
-related: [adr/0001-backlog-one-file-per-item.md, adr/0003-random-id-and-item-schema.md, adr/0014-rename-to-ralvabacklog-and-rbg.md]
+related: [guides/rbg-mcp.md]
 ---
 
 # Using the rbg CLI
 
 `rbg` manages the per-item backlog of a repo under `docs/backlog/`. It is a thin
-layer over the library in `backlog`, so every rule (ADR-0003, the transitions,
-the checks) lives in one place.
+layer over the library in `backlog`, so every rule (the transitions, the
+checks) lives in one place.
 
 ## Setup
 

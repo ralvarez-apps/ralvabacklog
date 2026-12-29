@@ -1,22 +1,37 @@
 # ralvabacklog
 
-CLI and local stdio MCP server (`rbg`, formerly `rdk`) for per-item Markdown backlogs kept in git.
+CLI and local stdio MCP server (`rbg`) for per-item Markdown backlogs kept in git.
 
 Each backlog item is one Markdown file under `docs/backlog/<state>/<id>-<slug>.md`: the state is the folder, dates come from git, and every change goes through one write path. `rbg` is that write path, as a CLI and as a local MCP server.
 
-## Status
+## Install and use
 
-The file adapter is here, with its history: `rbg` (formerly `rdk`), `backlog`, `gitdates`, the item contracts and the local MCP server were moved from `ralvadocket` with `git filter-repo`. They build and pass their tests under the module `go.ralva.dev/ralvabacklog`.
+```sh
+go install go.ralva.dev/ralvabacklog/cmd/rbg@latest
+rbg list --root docs/backlog
+rbg add "Export backlog to JSON" --section api --topic export --priority p1
+rbg mcp --root docs/backlog --read-only   # local MCP server
+```
 
-Portal snapshot pushing (`rdk backlog push`) and its systemd units live in `ralvadocket`, which integrates `ralvabacklog` as its file-adapter library. The plan is this repo's own backlog (`docs/backlog/`), managed with `rbg`.
+Or build from a checkout:
 
 ```sh
 task build:rbg                              # bin/rbg
-bin/rbg list --root docs/backlog            # this repo's backlog
-bin/rbg mcp --root docs/backlog --read-only # the local MCP server, read tools only
+bin/rbg list --root docs/backlog
+bin/rbg mcp --root docs/backlog --read-only
 ```
 
-## Where this fits
+## Layout
 
-- `ralvabacklog` (this repo, formerly `autobacklog`): the file adapter. It reads and writes the backlogs in git (`rbg` and local stdio `rbg mcp`).
-- `ralvadocket`: the generic self-hosted portal and unified `rdk` CLI, which integrates `ralvabacklog` to push snapshots without `ralvabacklog` depending on `ralvadocket`.
+- `backlog/`: the library and the only write path (add, start, done, reopen, archive, drop, set, check, migrate).
+- `gitdates/`: dates from git (`go-git`, no `git` binary needed), following renames.
+- `contracts/`: JSON Schemas for item and project frontmatter and for the MCP tool arguments and outputs.
+- `internal/cli/`: cobra command wiring; `cmd/rbg/` is the entry point.
+- `internal/mcp/`: the MCP stdio server over the library.
+- `docs/`: guides and this repository's own backlog (`docs/backlog/`).
+
+Guides: [Using the rbg CLI](docs/guides/rbg.md), [The rbg MCP server](docs/guides/rbg-mcp.md), [Running CI locally](docs/guides/ci-local.md).
+
+## License
+
+MIT: see [LICENSE](LICENSE).

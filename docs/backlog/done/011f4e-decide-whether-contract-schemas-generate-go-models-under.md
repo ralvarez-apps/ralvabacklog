@@ -1,7 +1,7 @@
 ---
 title: Decide whether the contract schemas generate Go models in a co-located `gen`
 priority: p2
-section: autobacklog
+section: ralvabacklog
 topics:
   - codegen
   - contracts

@@ -107,5 +107,5 @@
   },
   "title": "SetArguments",
   "description": "Changes only the fields given. The body and the state do not change.",
-  "$id": "https://ralvarez.dev/autobacklog/contracts/schema/mcp/set_arguments.json"
+  "$id": "https://ralvarez.dev/ralvabacklog/contracts/schema/mcp/set_arguments.json"
 }

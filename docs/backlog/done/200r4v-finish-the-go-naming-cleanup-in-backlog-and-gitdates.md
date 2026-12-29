@@ -1,7 +1,7 @@
 ---
 title: Finish the Go naming cleanup in backlog and gitdates
 priority: p3
-section: autobacklog
+section: ralvabacklog
 topics:
     - naming
     - layout

@@ -36,5 +36,5 @@
       }
     }
   },
-  "$id": "https://ralvarez.dev/autobacklog/contracts/schema/mcp/list_projects_output.json"
+  "$id": "https://ralvarez.dev/ralvabacklog/contracts/schema/mcp/list_projects_output.json"
 }

@@ -14,7 +14,7 @@ func TestIDAlphabet(t *testing.T) {
 	}
 	for _, c := range idAlphabet {
 		if !oneChar.MatchString(string(c)) {
-			t.Fatalf("alphabet symbol %q is outside the ADR-0003 class", c)
+			t.Fatalf("alphabet symbol %q is outside the id alphabet", c)
 		}
 	}
 	for _, banned := range "ilou" {

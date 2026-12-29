@@ -20,4 +20,4 @@ Before every commit, and before calling a change done.
 
 ## Why `workflow_dispatch`
 
-The workflow only runs when triggered manually on GitHub. That way no runner minutes are consumed, and day-to-day validation happens with `act`. It is the same policy as `finance-platform`. To run on every push, change `on:` to `push` and `pull_request`.
+The workflow only runs when triggered manually on GitHub. That way no runner minutes are consumed and day-to-day validation happens with `act`. To run on every push, change `on:` to `push` and `pull_request`.

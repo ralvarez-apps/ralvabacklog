@@ -1,7 +1,7 @@
 ---
 title: Check which repos import `core/backlog` before moving it
 priority: p1
-section: autobacklog
+section: ralvabacklog
 topics:
     - migration
 ---

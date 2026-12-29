@@ -1,7 +1,7 @@
 ---
 title: 'Flatten `transport/mcp` into `mcp/`'
 priority: p3
-section: autobacklog
+section: ralvabacklog
 topics:
     - autobacklog
 ---

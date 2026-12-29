@@ -6,12 +6,6 @@
         "--read-only"
       ],
       "command": "rbg"
-    },
-    "rsk": {
-      "args": [
-        "mcp"
-      ],
-      "command": "rsk"
     }
   }
 }

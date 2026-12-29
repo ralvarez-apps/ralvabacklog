@@ -1,7 +1,7 @@
 ---
 title: 'Fix the list MCP tools: an array is not valid structuredContent'
 priority: p1
-section: autobacklog
+section: ralvabacklog
 topics:
     - mcp
     - contract

@@ -2,9 +2,8 @@
 
 `rbg` and its library: the file adapter for per-item Markdown backlogs kept in git. It reads and writes
 `docs/backlog/<state>/<id>-<slug>.md` through one write path and serves the backlog to agents over a local MCP
-server. Portal snapshot pushing lives in `ralvadocket` (`rdk`), which integrates this module rather than
-`ralvabacklog` importing `ralvadocket`. One Go module at the root.
-Out of scope: any server, web UI, mockups, database, or external reporting tools. Those live outside this repository; a portal or web screen is a `ralvadocket` concern even when it shows this backlog.
+server. One Go module at the root.
+Out of scope: any server, web UI, mockups, database, or external reporting tools.
 
 ## Commands
 
@@ -25,7 +24,7 @@ Out of scope: any server, web UI, mockups, database, or external reporting tools
 - `contracts/yaml/`: JSON Schemas for item and `project.md` frontmatter, with shared fixtures.
 - `contracts/schema/mcp/`: argument and output schemas of the MCP tools, embedded in the Go package.
 - `internal/mcp/`: the MCP stdio server over the library (`rbg mcp`, `--read-only`).
-- `docs/`: see `docs/README.md`. ADRs 0001, 0003 and 0007 came from `ralvadocket` with their history.
+- `docs/`: see `docs/README.md`.
 
 ## Conventions
 
@@ -39,5 +38,5 @@ Out of scope: any server, web UI, mockups, database, or external reporting tools
 ## Boundaries
 
 - **Always:** run `task ci` before calling a change done; keep new behavior behind the library, not in `cmd/` or `internal/mcp/`.
-- **Ask first:** moving or rewriting history, changing the item or project schema, anything that makes the repo public.
+- **Ask first:** moving or rewriting history, changing the item or project schema.
 - **Never:** add a server, a database, a web UI or mockups here; read files outside the configured roots; push or commit unless asked; commit a `go.work` or a `replace` that points at a worktree.

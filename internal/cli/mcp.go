@@ -18,7 +18,7 @@ import (
 
 // mcpCmd serves the backlog over MCP, or writes the server into a client's
 // config. The server code lives in internal/mcp/; this file is the entry point,
-// the same way `rsk mcp` is the entry point of the rsk server.
+// keeping the entry point separate from the server package.
 func (a *app) mcpCmd() *cobra.Command {
 	var readOnly bool
 	cmd := &cobra.Command{

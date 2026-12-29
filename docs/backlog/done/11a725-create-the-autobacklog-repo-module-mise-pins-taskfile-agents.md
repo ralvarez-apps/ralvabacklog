@@ -1,7 +1,7 @@
 ---
 title: 'Create the autobacklog repo: module, mise pins, Taskfile, AGENTS.md, docs skeleton and CI'
 priority: p0
-section: autobacklog
+section: ralvabacklog
 topics:
     - bootstrap
 ---

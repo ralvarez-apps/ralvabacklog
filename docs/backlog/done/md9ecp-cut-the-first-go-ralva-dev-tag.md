@@ -1,7 +1,7 @@
 ---
 title: Cut the first `go.ralva.dev` tag
 priority: p2
-section: autobacklog
+section: ralvabacklog
 topics:
     - module-host
     - release

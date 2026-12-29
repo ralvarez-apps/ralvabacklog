@@ -1,7 +1,7 @@
 ---
 title: Move rdk, core/backlog, contracts/yaml and gitdates here with history
 priority: p1
-section: autobacklog
+section: ralvabacklog
 topics:
     - migration
 blocked_by:

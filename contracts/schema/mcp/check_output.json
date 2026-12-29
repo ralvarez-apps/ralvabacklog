@@ -16,5 +16,5 @@
     "root"
   ],
   "title": "CheckOutput",
-  "$id": "https://ralvarez.dev/autobacklog/contracts/schema/mcp/check_output.json"
+  "$id": "https://ralvarez.dev/ralvabacklog/contracts/schema/mcp/check_output.json"
 }

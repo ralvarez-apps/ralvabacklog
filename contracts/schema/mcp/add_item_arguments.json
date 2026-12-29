@@ -117,5 +117,5 @@
     }
   },
   "title": "AddItemArguments",
-  "$id": "https://ralvarez.dev/autobacklog/contracts/schema/mcp/add_item_arguments.json"
+  "$id": "https://ralvarez.dev/ralvabacklog/contracts/schema/mcp/add_item_arguments.json"
 }

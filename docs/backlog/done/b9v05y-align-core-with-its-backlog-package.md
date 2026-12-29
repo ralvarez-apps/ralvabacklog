@@ -1,7 +1,7 @@
 ---
 title: 'Confirm `core/` is a layer, not a package bucket'
 priority: p3
-section: autobacklog
+section: ralvabacklog
 topics:
     - layout
     - naming

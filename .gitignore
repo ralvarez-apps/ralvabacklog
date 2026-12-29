@@ -26,8 +26,7 @@ __pycache__/
 .artifacts/
 .act-event.json
 
-# Local agent config. rsk keeps the manifest in .rsk/; the symlinks and the
-# MCP registration are machine state.
+# Local agent config
 .claude/
 
 # OS
@@ -36,6 +35,3 @@ Thumbs.db
 
 # CodeGraph index (local; rebuild with `codegraph init`)
 .codegraph/
-
-# Skills installed by rsk (symlinks into the rsk cache; rsk.lock pins them)
-.agents/skills/

@@ -17,7 +17,7 @@ const (
 	resolutionDropped = "dropped"
 )
 
-// itemFrontmatter is the frontmatter of an item (ADR-0003). Decoding is strict,
+// itemFrontmatter is the frontmatter of an item . Decoding is strict,
 // so keys outside this struct (status, dates, ...) are errors.
 type itemFrontmatter struct {
 	Title      string   `yaml:"title"`
@@ -29,7 +29,7 @@ type itemFrontmatter struct {
 	Resolution string   `yaml:"resolution,omitempty"`
 }
 
-// projectFrontmatter is the frontmatter of docs/backlog/project.md (ADR-0003).
+// projectFrontmatter is the frontmatter of docs/backlog/project.md .
 type projectFrontmatter struct {
 	Slug     string   `yaml:"slug"`
 	Name     string   `yaml:"name"`
@@ -112,7 +112,7 @@ func (fm itemFrontmatter) toItem(id, project string, state State, rel, body stri
 	}
 }
 
-// validate checks the rules of ADR-0003 that need no other file.
+// validate checks the rules that need no other file.
 func (fm itemFrontmatter) validate() error {
 	if strings.TrimSpace(fm.Title) == "" {
 		return errors.New("title is required")

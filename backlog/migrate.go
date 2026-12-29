@@ -19,7 +19,7 @@ import (
 const unsortedSection = "unsorted"
 
 // MigrationItem is one item read from a list-style backlog (the format of the
-// docs/backlog/<project>.md files that predate ADR-0001).
+// docs/backlog/<project>.md files that predate the one-file-per-item layout).
 type MigrationItem struct {
 	State    State
 	Title    string
