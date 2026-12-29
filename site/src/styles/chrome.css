@@ -51,24 +51,26 @@
   height: var(--brand-size-xl);
 }
 
-.brand__core,
-.brand__stratum {
+.brand__pending,
+.brand__active,
+.brand__done,
+.brand__archive {
   transform-box: fill-box;
   transform-origin: center;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .brand__mark--emblem .brand__core--emblem {
-    animation: rbg-strata-pulse 4.8s var(--ease-out) infinite;
+  .brand__mark--emblem .brand__active {
+    animation: rbg-stategrid-pulse 4.8s var(--ease-out) infinite;
   }
 
-  .brand:hover .brand__stratum--top {
-    transform: translateY(-1.2px);
+  .brand:hover .brand__pending {
+    transform: scale(1.05);
     transition: transform var(--duration-2) var(--ease-out);
   }
 
-  .brand:hover .brand__stratum--bottom {
-    transform: translateY(1.2px);
+  .brand:hover .brand__archive {
+    transform: translate(0.8px, -0.8px);
     transition: transform var(--duration-2) var(--ease-out);
   }
 }
@@ -80,7 +82,7 @@
   flex-wrap: wrap;
 }
 
-@keyframes rbg-strata-pulse {
+@keyframes rbg-stategrid-pulse {
   0%,
   100% {
     transform: scale(1);

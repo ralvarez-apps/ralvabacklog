@@ -21,6 +21,10 @@ Or from the repo root: `task site:install|dev|build|lint|check|deploy`.
 
 `/` · `/concepts` · `/quickstart` · `/cli` · `/mcp` · `/contracts` · `/changelog`
 
+## Brand
+
+The **Stategrid** mark maps the four backlog states to a 2×2 grid: pending open frame, active solid chamfered block, done two bars, archive corner bracket. React source: `src/components/BrandMark.tsx`; favicon: `public/favicon.svg`; SVG kit: `public/logo/stategrid/` (`mark`, `wordmark`, `lockup`, mono and favicon).
+
 ## Source-counted data
 
 `scripts/gen-data.mjs` reads `go.mod`, `git tag`, `internal/cli/cli.go`, `internal/mcp/handlers.go`, `internal/mcp/resources.go`, `contracts/schema/mcp/*.json`, `contracts/yaml/*.schema.yaml`, `docs/guides/` and this repository's own `docs/backlog/` into `src/data/generated.json` (git-ignored) before every dev/build. The 3D explorer renders those real backlog items as cards on the four state docks. If a source disappears, the build fails.

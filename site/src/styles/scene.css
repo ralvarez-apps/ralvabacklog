@@ -341,18 +341,24 @@
   stroke: var(--state-archive);
 }
 
-.scene-fallback__plate {
-  fill: var(--surface-raised);
+.scene-fallback__core-pending,
+.scene-fallback__core-archive {
+  fill: none;
   stroke: var(--text-strong);
-  stroke-width: 1.7;
-  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
-.scene-fallback__core-accent {
+.scene-fallback__core-archive {
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+.scene-fallback__core-active {
   fill: var(--accent-solid);
-  stroke: var(--accent-solid);
-  stroke-width: 1.7;
-  stroke-linejoin: round;
+}
+
+.scene-fallback__core-done {
+  fill: var(--text-strong);
 }
 
 .scene-fallback__cards {

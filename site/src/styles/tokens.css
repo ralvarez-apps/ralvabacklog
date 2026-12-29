@@ -82,7 +82,7 @@
   --scrollbar-thumb-hover: var(--accent-solid);
 }
 
-/* Strata — deep pine ink with an emerald signal (dark leads, warm paper light). */
+/* Stategrid — deep pine ink with an emerald signal (dark leads, warm paper light). */
 html:root[data-style][data-theme="dark"] {
   color-scheme: dark;
   --surface-page: #080d0b;

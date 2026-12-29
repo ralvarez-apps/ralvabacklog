@@ -1,6 +1,6 @@
 import { FLOW_SPECS, type FlowId, type SceneGraph, type SceneNode } from '../../data/architecture3d';
 import type { BacklogState } from '../../data/data';
-import { STRATA_PLATES } from '../BrandMark';
+import { STATEGRID } from '../BrandMark';
 
 function projectIso(pos: readonly [number, number, number]): [number, number] {
   const [x, y, z] = pos;
@@ -113,13 +113,25 @@ export function SceneSvgFallback({
             )}
             {isCore ? (
               <g transform="translate(-20, -31) scale(1.25)">
-                {STRATA_PLATES.map((plate) => (
-                  <polygon
-                    key={plate.points}
-                    points={plate.points}
-                    className={plate.accent ? 'scene-fallback__core-accent' : 'scene-fallback__plate'}
+                <rect
+                  x={STATEGRID.pending.x}
+                  y={STATEGRID.pending.y}
+                  width={STATEGRID.pending.width}
+                  height={STATEGRID.pending.height}
+                  className="scene-fallback__core-pending"
+                />
+                <polygon points={STATEGRID.active} className="scene-fallback__core-active" />
+                {STATEGRID.done.map((bar) => (
+                  <rect
+                    key={bar.y}
+                    x={bar.x}
+                    y={bar.y}
+                    width={bar.width}
+                    height={bar.height}
+                    className="scene-fallback__core-done"
                   />
                 ))}
+                <path d={STATEGRID.archive} className="scene-fallback__core-archive" />
               </g>
             ) : isState ? (
               <>

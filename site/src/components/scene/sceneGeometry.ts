@@ -40,10 +40,61 @@ function buildDiamondPlate(
   return mesh;
 }
 
+function buildBoxPart(
+  THREE: typeof THREE_NS,
+  width: number,
+  height: number,
+  depth: number,
+  x: number,
+  y: number,
+  z: number,
+  material: THREE_NS.Material,
+  outline: THREE_NS.Material,
+  geometries: THREE_NS.BufferGeometry[],
+  pickables: THREE_NS.Object3D[],
+  nodeId: string,
+): THREE_NS.Mesh {
+  const geo = new THREE.BoxGeometry(width, height, depth);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.userData = { nodeId };
+  mesh.position.set(x, y, z);
+  const edges = new THREE.EdgesGeometry(geo, 20);
+  mesh.add(new THREE.LineSegments(edges, outline));
+  geometries.push(geo, edges);
+  pickables.push(mesh);
+  return mesh;
+}
+
+function buildFlatShapePart(
+  THREE: typeof THREE_NS,
+  shape: THREE_NS.Shape,
+  height: number,
+  x: number,
+  z: number,
+  material: THREE_NS.Material,
+  outline: THREE_NS.Material,
+  geometries: THREE_NS.BufferGeometry[],
+  pickables: THREE_NS.Object3D[],
+  nodeId: string,
+): THREE_NS.Mesh {
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, -height / 2, 0);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.userData = { nodeId };
+  mesh.position.set(x, 0, z);
+  const edges = new THREE.EdgesGeometry(geo, 20);
+  mesh.add(new THREE.LineSegments(edges, outline));
+  geometries.push(geo, edges);
+  pickables.push(mesh);
+  return mesh;
+}
+
 /**
- * Builds one scene node. A core is the three stacked strata of the rbg mark,
- * a state node is a hexagonal dock (item cards are added by the canvas), and
- * the remaining kinds are plates of distinct silhouettes.
+ * Builds one scene node. A core is the Stategrid mark (pending frame, active
+ * chamfered block, done bars, archive bracket), a state node is a hexagonal
+ * dock (item cards are added by the canvas), and the remaining kinds are
+ * plates of distinct silhouettes.
  */
 export function buildNodeEntry(
   THREE: typeof THREE_NS,
@@ -87,7 +138,7 @@ export function buildNodeEntry(
   };
 
   if (node.kind === 'core') {
-    // Three stacked strata from the brand mark: top, accent middle, bottom.
+    // Stategrid brand mark: four backlog states in a 2x2 grid.
     const accentMat = new THREE.MeshStandardMaterial({
       color: palette.accent,
       emissive: palette.accent,
@@ -99,30 +150,115 @@ export function buildNodeEntry(
     entry.accentMats.push(accentMat);
 
     const innerGroup = new THREE.Group();
-    const plates: Array<{ y: number; accent: boolean }> = [
-      { y: 0.44, accent: false },
-      { y: 0, accent: true },
-      { y: -0.44, accent: false },
-    ];
-    for (const plate of plates) {
-      const mat = plate.accent ? accentMat : bodyMat;
-      const mesh = buildDiamondPlate(
+    const cell = 0.62 * s;
+    const gap = 0.1 * s;
+    const offset = (cell + gap) / 2;
+    const plateH = 0.12 * s;
+    const stroke = 0.1 * s;
+    const half = cell / 2;
+    const innerHalf = half - stroke;
+
+    // pending/: open frame (top-left).
+    const frame = new THREE.Shape();
+    frame.moveTo(-half, -half);
+    frame.lineTo(half, -half);
+    frame.lineTo(half, half);
+    frame.lineTo(-half, half);
+    frame.closePath();
+    const hole = new THREE.Path();
+    hole.moveTo(-innerHalf, -innerHalf);
+    hole.lineTo(-innerHalf, innerHalf);
+    hole.lineTo(innerHalf, innerHalf);
+    hole.lineTo(innerHalf, -innerHalf);
+    hole.closePath();
+    frame.holes.push(hole);
+    innerGroup.add(
+      buildFlatShapePart(THREE, frame, plateH, -offset, -offset, bodyMat, edgeMat, geometries, pickables, node.id),
+    );
+
+    // active/: solid chamfered block (top-right).
+    const chamfer = 0.2 * s;
+    const activeShape = new THREE.Shape();
+    activeShape.moveTo(-half, -half);
+    activeShape.lineTo(half - chamfer, -half);
+    activeShape.lineTo(half, -half + chamfer);
+    activeShape.lineTo(half, half);
+    activeShape.lineTo(-half, half);
+    activeShape.closePath();
+    const activeMesh = buildFlatShapePart(
+      THREE,
+      activeShape,
+      0.16 * s,
+      offset,
+      -offset,
+      accentMat,
+      edgeMat,
+      geometries,
+      pickables,
+      node.id,
+    );
+    innerGroup.add(activeMesh);
+
+    // done/: two settled bars (bottom-left).
+    const barDepth = cell * 0.34;
+    const barOffset = (barDepth + cell * 0.27) / 2;
+    for (const dz of [-barOffset, barOffset]) {
+      innerGroup.add(
+        buildBoxPart(
+          THREE,
+          cell,
+          plateH,
+          barDepth,
+          -offset,
+          0,
+          offset + dz,
+          bodyMat,
+          edgeMat,
+          geometries,
+          pickables,
+          node.id,
+        ),
+      );
+    }
+
+    // archive/: open corner bracket (bottom-right).
+    const bracketT = stroke;
+    innerGroup.add(
+      buildBoxPart(
         THREE,
-        0.98 * s,
-        0.12 * s,
-        mat,
+        bracketT,
+        plateH,
+        cell,
+        offset + half - bracketT / 2,
+        0,
+        offset,
+        bodyMat,
         edgeMat,
         geometries,
-        materials,
         pickables,
         node.id,
-      );
-      mesh.position.y = plate.y * s;
-      innerGroup.add(mesh);
-    }
+      ),
+    );
+    innerGroup.add(
+      buildBoxPart(
+        THREE,
+        cell - bracketT,
+        plateH,
+        bracketT,
+        offset - bracketT / 2,
+        0,
+        offset + half - bracketT / 2,
+        bodyMat,
+        edgeMat,
+        geometries,
+        pickables,
+        node.id,
+      ),
+    );
+
     group.add(innerGroup);
     entry.innerGroup = innerGroup;
-    entry.coreMesh = innerGroup.children[1] as THREE_NS.Mesh | undefined;
+    entry.coreMesh = activeMesh;
     return entry;
   }
 

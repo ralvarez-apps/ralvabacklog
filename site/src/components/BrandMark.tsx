@@ -1,45 +1,18 @@
 /**
- * Single source of truth for the rbg brand mark: three isometric strata stacked
- * vertically, the middle one filled in the accent colour as the active item.
- * The same three-plate geometry is reused by the Three.js core and SVG fallback.
+ * Single source of truth for the rbg brand mark, Stategrid: the four backlog
+ * states in a 2x2 grid. Pending is an open frame, active a solid chamfered
+ * block, done two settled bars, and archive an open corner bracket.
  */
 
-export const STRATA_PLATES: ReadonlyArray<{
-  points: string;
-  coords: ReadonlyArray<readonly [number, number]>;
-  accent: boolean;
-}> = [
-  {
-    points: '16,4 26,8.5 16,13 6,8.5',
-    coords: [
-      [16, 4],
-      [26, 8.5],
-      [16, 13],
-      [6, 8.5],
-    ],
-    accent: false,
-  },
-  {
-    points: '16,11 26,15.5 16,20 6,15.5',
-    coords: [
-      [16, 11],
-      [26, 15.5],
-      [16, 20],
-      [6, 15.5],
-    ],
-    accent: true,
-  },
-  {
-    points: '16,18 26,22.5 16,27 6,22.5',
-    coords: [
-      [16, 18],
-      [26, 22.5],
-      [16, 27],
-      [6, 22.5],
-    ],
-    accent: false,
-  },
-];
+export const STATEGRID = {
+  pending: { x: 4.9, y: 4.9, width: 8.2, height: 8.2 },
+  active: '18,4 25,4 28,7 28,14 18,14',
+  done: [
+    { x: 4, y: 18.5, width: 10, height: 3.4 },
+    { x: 4, y: 24.6, width: 10, height: 3.4 },
+  ],
+  archive: 'M 27.1 20 L 27.1 27.1 L 20 27.1',
+} as const;
 
 type BrandMarkSize = 'sm' | 'md' | 'lg' | 'xl';
 type BrandMarkVariant = 'badge' | 'bare' | 'emblem';
@@ -68,21 +41,36 @@ export function BrandMark({
           <line x1="28.5" y1="15.5" x2="31" y2="15.5" />
         </g>
       )}
-      <g className="brand__strata" stroke="var(--text-strong)" strokeWidth="1.7" strokeLinejoin="round">
-        {STRATA_PLATES.map((plate, idx) => (
-          <polygon
-            key={plate.points}
-            className={
-              plate.accent
-                ? `brand__core${variant === 'emblem' ? ' brand__core--emblem' : ''}`
-                : `brand__stratum brand__stratum--${idx === 0 ? 'top' : 'bottom'}`
-            }
-            points={plate.points}
-            fill={plate.accent ? 'var(--accent-solid)' : 'var(--surface-raised)'}
-            stroke={plate.accent ? 'var(--accent-solid)' : 'var(--text-strong)'}
-          />
-        ))}
-      </g>
+      <rect
+        className="brand__pending"
+        x={STATEGRID.pending.x}
+        y={STATEGRID.pending.y}
+        width={STATEGRID.pending.width}
+        height={STATEGRID.pending.height}
+        stroke="var(--text-strong)"
+        strokeWidth="1.8"
+      />
+      <polygon className="brand__active" points={STATEGRID.active} fill="var(--accent-solid)" />
+      {STATEGRID.done.map((bar) => (
+        <rect
+          key={bar.y}
+          className="brand__done"
+          x={bar.x}
+          y={bar.y}
+          width={bar.width}
+          height={bar.height}
+          fill="var(--text-strong)"
+        />
+      ))}
+      <path
+        className="brand__archive"
+        d={STATEGRID.archive}
+        fill="none"
+        stroke="var(--text-strong)"
+        strokeWidth="1.8"
+        strokeLinecap="square"
+        strokeLinejoin="miter"
+      />
     </svg>
   );
 }
