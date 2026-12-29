@@ -13,6 +13,7 @@ Index and conventions for `docs/`. One folder per document type.
 - Guide: [Running CI locally](guides/ci-local.md)
 - Guide: [Using the rbg CLI](guides/rbg.md)
 - Guide: [The rbg MCP server](guides/rbg-mcp.md)
+- Guide: [The rbg brand mark](guides/brand.md)
 
 ## Rules
 

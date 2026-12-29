@@ -23,7 +23,7 @@ Or from the repo root: `task site:install|dev|build|lint|check|deploy`.
 
 ## Brand
 
-The **Stategrid** mark maps the four backlog states to a 2×2 grid: pending open frame, active solid chamfered block, done two bars, archive corner bracket. React source: `src/components/BrandMark.tsx`; favicon: `public/favicon.svg`; SVG kit: `public/logo/stategrid/` (`mark`, `wordmark`, `lockup`, mono and favicon).
+The **Stategrid** mark maps the four backlog states to a 2×2 grid: pending open frame, active solid chamfered block, done two bars, archive corner bracket. React source: `src/components/BrandMark.tsx`; favicon: `public/favicon.svg`; SVG kit: `public/logo/stategrid/` (`mark`, `wordmark`, `lockup`, mono and favicon). The rationale, the other built proposals and the discarded concepts are in [`docs/guides/brand.md`](../docs/guides/brand.md).
 
 ## Source-counted data
 
