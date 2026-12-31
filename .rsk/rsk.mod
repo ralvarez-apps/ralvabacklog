@@ -1,9 +1,12 @@
 version = 2
 tools = ["claude-code", "opencode", "antigravity"]
-pinned = ["rsk-guide"]
+pinned = ["rsk-guide", "@ralvarezdev/skills/ralvarez-design-system"]
 
 [skills]
   "@anthropics/skills/frontend-design" = "*"
+  "@ralvarezdev/skills/ralvarez-design-system" = "*"
+  "@ralvarezdev/skills/ts-house-libs" = "*"
+  "@ralvarezdev/skills/ui-estate-surfaces" = "*"
   app-planner = "*"
   landing-page-designer = "*"
   mockup-architect = "*"
