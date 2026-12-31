@@ -99,6 +99,19 @@ if (SITE_URL) {
   const robotsFile = join(DIST, 'robots.txt');
   const robots = readFileSync(robotsFile, 'utf8').trimEnd();
   writeFileSync(robotsFile, `${robots}\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+
+  const routeUrl = (r) => `${SITE_URL}${r.path === '/' ? '/' : `${r.path}/`}`;
+  const llms = [
+    '# rbg',
+    '',
+    `> ${ROUTES[0].description}`,
+    '',
+    '## Documentation',
+    '',
+    ...ROUTES.map((r) => `- [${r.label}](${routeUrl(r)}): ${r.description}`),
+    '',
+  ].join('\n');
+  writeFileSync(join(DIST, 'llms.txt'), llms);
 }
 
 rmSync(SSR_OUT, { recursive: true, force: true });

@@ -7,6 +7,7 @@ pinned = ["rsk-guide", "@ralvarezdev/skills/ralvarez-design-system", "go-archite
   "@ralvarezdev/skills/ralvarez-design-system" = "*"
   "@ralvarezdev/skills/ts-house-libs" = "*"
   "@ralvarezdev/skills/ui-estate-surfaces" = "*"
+  aeo-reviewer = "*"
   app-planner = "*"
   go-architect = "*"
   landing-page-designer = "*"

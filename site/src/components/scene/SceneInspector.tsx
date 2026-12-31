@@ -36,7 +36,7 @@ export function SceneInspector({
         <BrandMark size="md" variant="emblem" />
         <div>
           <div className="scene-inspector__layer">{selectedNode.layer}</div>
-          <h3 className="scene-inspector__title">{selectedNode.label}</h3>
+          <p className="scene-inspector__title">{selectedNode.label}</p>
         </div>
       </div>
 
