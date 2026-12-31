@@ -45,3 +45,26 @@ Routes estate styling to the right source of truth (brand-kit hub, `@ralvarez-ts
 - Never use dynamic Material You colors.
 Invoke the full skill when: styling a ralva site, web console or Android screen, choosing a palette/theme, or changing a token/brand mark.
 Full guide: invoke the ralvarez-design-system skill.
+
+## go-architect v1.27.0
+
+Go 1.27: enums, structs, interfaces, concurrency, errors, HTTP/DB, packages, lint, layout.
+
+### Always-on rules
+- Enums: named type, `iota`, `String()` (`1 << iota` bitmasks). Sentinels for `errors.Is`, `errors.Join`, `fmt.Errorf("op: %w")`.
+- Package order: type -> const -> var -> func; extract repeated literals. Structs largest-field-first, `New...` + functional options.
+- Typed structs over `map[string]any`; prefer `cmp`, `slices`, `maps`, `iter`, `log/slog`, `math/rand/v2` (`crypto/rand` secrets), `net.JoinHostPort`, `encoding/json/v2` on hot paths.
+- Interfaces where used (1-3 methods); accept interfaces, return concrete. `iter.Seq[T]` for large/cursor streams; `[]T` for small bounded sets.
+- Embed `sync.RWMutex` above guarded fields; `sync.WaitGroup.Go`; `context.Context` first arg; `signal.NotifyContext`. Set `GOMEMLIMIT` (~80-90%) in containers; drop `automaxprocs`.
+- HTTP/DB: `&http.Server{}` with explicit timeouts; clone `http.DefaultTransport` + `Client.Timeout`; drain `resp.Body`; `io.LimitReader`/`http.MaxBytesHandler`; bound DB pool/lifetimes, `defer rows.Close()`, batch with `CopyFrom`/`pgx.Batch`.
+- DB: sqlc committed + drift-checked (`sqlx` + `//go:embed` only when sqlc can't). Constructor DI; container only at composition root; libs export `New(...)`.
+- Tests: table-driven, `package x_test`, `t.Parallel()`, `t.Helper()`, `t.TempDir()`, `testing/synctest`. Lint: golangci-lint v2, `gofmt`/`goimports`, `go fix`, `deadcode -test ./...`.
+- Layout: thin `cmd/`, composition in `internal/<service>`, binaries in `bin/`; `gen/` beside consumer; no `internal/{app,core,domain,shared}`; adapters `<ctx>/{postgres,client/<proto>,<proto>}/`; typed SDKs over `os/exec`; no hyphens in module/`cmd/` names.
+
+### Hard constraints
+- Never embed `context.Context`, force error type assertions, panic outside init, or use `http.DefaultClient` / bare `http.ListenAndServe` / untuned DB pools.
+- Never name packages `util`, `common`, `helpers`, `shared`, `types`, `model`; no `init()`, globals, or `adapter`/`adapters` folders.
+- Never name another context's type in a port signature; `golangci` `exclusions.rules[].path` is a regex (`(a|b)`, not `{a,b}`).
+- Never build SQL by concatenation, use anonymous interfaces, or leave `use .` as the sole `go.work` entry.
+
+Full guide: invoke the go-architect skill.
