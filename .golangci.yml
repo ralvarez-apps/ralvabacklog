@@ -200,6 +200,7 @@ linters:
         - path/*
         - encoding/*
         - gopkg.in/*
+        - go.yaml.in/*
         - github.com/go-git/*
         - golang.org/x/*
         - database/sql

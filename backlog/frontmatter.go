@@ -9,7 +9,7 @@ import (
 
 	backlogschema "go.ralva.dev/ralvabacklog/contracts/gen/go/backlog"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 const (
