@@ -15,6 +15,13 @@ import (
 	"go.ralva.dev/ralvabacklog/backlog"
 )
 
+const (
+	flagCommit   = "commit"
+	flagPriority = "priority"
+	flagSection  = "section"
+	flagTopic    = "topic"
+)
+
 // itemTable renders items as rows for the table output.
 var itemTable = output.Table[backlog.Item]{
 	Headers: []string{"ID", "STATE", "PRIORITY", "SECTION", "BLOCKED", "TITLE"},
@@ -91,13 +98,13 @@ func (a *app) addCmd() *cobra.Command {
 			return a.finish(cmd, item, "add", commit)
 		},
 	}
-	cmd.Flags().StringVar(&priority, "priority", string(backlog.P2), "priority: p0, p1, p2 or p3")
-	cmd.Flags().StringVar(&section, "section", "", "section declared in project.md (required)")
-	cmd.Flags().StringSliceVar(&topics, "topic", nil, "topic; repeatable or comma-separated")
+	cmd.Flags().StringVar(&priority, flagPriority, string(backlog.P2), "priority: p0, p1, p2 or p3")
+	cmd.Flags().StringVar(&section, flagSection, "", "section declared in project.md (required)")
+	cmd.Flags().StringSliceVar(&topics, flagTopic, nil, "topic; repeatable or comma-separated")
 	cmd.Flags().StringSliceVar(&blockedBy, "blocked-by", nil, "blocker: <id> or <project>#<id>")
 	cmd.Flags().StringSliceVar(&related, "related", nil, "related item: <project>#<id>")
 	cmd.Flags().StringVar(&bodyFile, "body-file", "", "file with the item body, or - for stdin")
-	cmd.Flags().BoolVar(&commit, "commit", false, "commit the backlog change")
+	cmd.Flags().BoolVar(&commit, flagCommit, false, "commit the backlog change")
 	return cmd
 }
 
@@ -120,7 +127,7 @@ func (a *app) transitionCmd(name, short string, op func(string, backlog.Ref) (ba
 			return a.finish(cmd, item, name, commit)
 		},
 	}
-	cmd.Flags().BoolVar(&commit, "commit", false, "commit the backlog change")
+	cmd.Flags().BoolVar(&commit, flagCommit, false, "commit the backlog change")
 	return cmd
 }
 
@@ -145,16 +152,16 @@ func (a *app) setCmd() *cobra.Command {
 			}
 			var patch backlog.Patch
 			changed := false
-			if cmd.Flags().Changed("priority") {
+			if cmd.Flags().Changed(flagPriority) {
 				p := backlog.Priority(priority)
 				patch.Priority = &p
 				changed = true
 			}
-			if cmd.Flags().Changed("section") {
+			if cmd.Flags().Changed(flagSection) {
 				patch.Section = &section
 				changed = true
 			}
-			if cmd.Flags().Changed("topic") {
+			if cmd.Flags().Changed(flagTopic) {
 				patch.Topics = &topics
 				changed = true
 			}
@@ -176,12 +183,12 @@ func (a *app) setCmd() *cobra.Command {
 			return a.finish(cmd, item, "set", commit)
 		},
 	}
-	cmd.Flags().StringVar(&priority, "priority", "", "priority: p0, p1, p2 or p3")
-	cmd.Flags().StringVar(&section, "section", "", "section declared in project.md")
-	cmd.Flags().StringSliceVar(&topics, "topic", nil, "topics; replaces the current list")
+	cmd.Flags().StringVar(&priority, flagPriority, "", "priority: p0, p1, p2 or p3")
+	cmd.Flags().StringVar(&section, flagSection, "", "section declared in project.md")
+	cmd.Flags().StringSliceVar(&topics, flagTopic, nil, "topics; replaces the current list")
 	cmd.Flags().StringSliceVar(&blockedBy, "blocked-by", nil, "blockers; replaces the current list")
 	cmd.Flags().StringSliceVar(&related, "related", nil, "related items; replaces the current list")
-	cmd.Flags().BoolVar(&commit, "commit", false, "commit the backlog change")
+	cmd.Flags().BoolVar(&commit, flagCommit, false, "commit the backlog change")
 	return cmd
 }
 
@@ -227,9 +234,9 @@ func (a *app) listCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringSliceVar(&states, "state", nil, "state filter: pending, active, done or archive")
-	cmd.Flags().StringSliceVar(&priorities, "priority", nil, "priority filter: p0, p1, p2 or p3")
-	cmd.Flags().StringVar(&section, "section", "", "section filter")
-	cmd.Flags().StringVar(&topic, "topic", "", "topic filter")
+	cmd.Flags().StringSliceVar(&priorities, flagPriority, nil, "priority filter: p0, p1, p2 or p3")
+	cmd.Flags().StringVar(&section, flagSection, "", "section filter")
+	cmd.Flags().StringVar(&topic, flagTopic, "", "topic filter")
 	cmd.Flags().
 		BoolVar(&blocked, "blocked", false, "filter by blocked state: --blocked for blocked items, --blocked=false for unblocked")
 	return cmd
@@ -311,7 +318,7 @@ func (a *app) migrateCmd() *cobra.Command {
 	cmd.Flags().StringVar(&project, "project", "", "project slug (default: the file name without .md)")
 	cmd.Flags().StringVar(&name, "name", "", "project name (default: the slug)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print what would be created and write nothing")
-	cmd.Flags().BoolVar(&commit, "commit", false, "commit the migrated backlog")
+	cmd.Flags().BoolVar(&commit, flagCommit, false, "commit the migrated backlog")
 	return cmd
 }
 

@@ -86,7 +86,7 @@ func newRootCmd() *cobra.Command {
 	root.AddCommand(
 		a.addCmd(),
 		a.transitionCmd("start", "Move an item from pending to active", backlog.Start),
-		a.transitionCmd("done", "Move an item from pending or active to done", backlog.Done),
+		a.transitionCmd(string(backlog.StateDone), "Move an item from pending or active to done", backlog.Done),
 		a.transitionCmd("reopen", "Move a done or archived item back to pending", backlog.Reopen),
 		a.transitionCmd("archive", "Move an item to archive", backlog.Archive),
 		a.transitionCmd("drop", "Archive an item as dropped", backlog.Drop),

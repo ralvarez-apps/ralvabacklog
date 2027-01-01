@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -160,11 +161,11 @@ func listState(heading string) (State, error) {
 		word = word[:i]
 	}
 	switch word {
-	case "doing", "active":
+	case "doing", string(StateActive):
 		return StateActive, nil
 	case "next", "later", "someday", "blocked", "parked", "waiting":
 		return StatePending, nil
-	case "done", "closed":
+	case string(StateDone), "closed":
 		return StateDone, nil
 	case "dropped":
 		return StateArchive, nil
@@ -281,16 +282,11 @@ func ensureEmptyRoot(root string) error {
 }
 
 func migrationSections(items []MigrationItem) []string {
-	seen := map[string]bool{}
+	seen := make(map[string]struct{}, len(items))
 	for _, mi := range items {
-		seen[sectionOf(mi)] = true
+		seen[sectionOf(mi)] = struct{}{}
 	}
-	sections := make([]string, 0, len(seen))
-	for s := range seen {
-		sections = append(sections, s)
-	}
-	slices.Sort(sections)
-	return sections
+	return slices.Sorted(maps.Keys(seen))
 }
 
 func sectionOf(mi MigrationItem) string {

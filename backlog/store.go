@@ -18,10 +18,10 @@ var stateDirs = []struct {
 	state State
 	dir   string
 }{
-	{StatePending, "pending"},
-	{StateActive, "active"},
-	{StateDone, "done"},
-	{StateArchive, "archive"},
+	{StatePending, string(StatePending)},
+	{StateActive, string(StateActive)},
+	{StateDone, string(StateDone)},
+	{StateArchive, string(StateArchive)},
 }
 
 // entry is an item file found by its name. Its content is read separately.
