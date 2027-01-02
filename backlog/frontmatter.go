@@ -112,13 +112,21 @@ func (fm itemFrontmatter) toItem(id, project string, state State, rel, body stri
 	}
 }
 
+// ValidatePriority reports whether p is a valid item priority (p0, p1, p2 or p3).
+func ValidatePriority(p Priority) error {
+	if !validPriority(p) {
+		return fmt.Errorf("priority %q must be p0, p1, p2 or p3", p)
+	}
+	return nil
+}
+
 // validate checks the rules that need no other file.
 func (fm itemFrontmatter) validate() error {
 	if strings.TrimSpace(fm.Title) == "" {
 		return errors.New("title is required")
 	}
-	if !validPriority(fm.Priority) {
-		return fmt.Errorf("priority %q must be p0, p1, p2 or p3", fm.Priority)
+	if err := ValidatePriority(fm.Priority); err != nil {
+		return err
 	}
 	if strings.TrimSpace(fm.Section) == "" {
 		return errors.New("section is required")

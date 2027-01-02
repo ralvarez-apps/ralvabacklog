@@ -2,6 +2,8 @@ package backlog
 
 import (
 	"crypto/rand"
+	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -55,4 +57,19 @@ func validRef(ref string) bool {
 // isLocalRef reports whether ref points into the same project.
 func isLocalRef(ref string) bool {
 	return !strings.Contains(ref, "#")
+}
+
+// ParseRef parses "<id>" or "<project>#<id>".
+func ParseRef(s string) (Ref, error) {
+	project, id, qualified := strings.Cut(s, "#")
+	if !qualified {
+		if s == "" {
+			return Ref{}, errors.New("an item reference is required")
+		}
+		return Ref{ID: s}, nil
+	}
+	if project == "" || id == "" {
+		return Ref{}, fmt.Errorf("reference %q must be <project>#<id>", s)
+	}
+	return Ref{Project: project, ID: id}, nil
 }

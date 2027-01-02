@@ -70,8 +70,12 @@ func (h *handlers) readTools() []tool {
 	}
 }
 
-// itemOutputSchema is the shared output schema of every tool that returns one item.
-const itemOutputSchema = "item"
+const (
+	// itemOutputSchema is the shared output schema of every tool that returns one item.
+	itemOutputSchema = "item"
+	errItemsEmpty    = "items must contain at least one entry"
+	errBackendFailed = "The backend failed to handle this item."
+)
 
 func (h *handlers) writeTools() []tool {
 	return []tool{
@@ -154,51 +158,42 @@ func (h *handlers) check(_ context.Context, _ json.RawMessage) (any, error) {
 	return mcpschemas.CheckOutput{Ok: true, Root: h.root}, nil
 }
 
-func (h *handlers) addItem(_ context.Context, raw json.RawMessage) (any, error) {
+func (h *handlers) addItem(ctx context.Context, raw json.RawMessage) (any, error) {
 	var a mcpschemas.AddItemArguments
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
-	if a.Items != nil {
-		if addSingleForm(&a) {
-			return nil, mixedForm()
-		}
-		if len(a.Items) == 0 {
-			return nil, invalid("/items", "items must contain at least one entry")
-		}
-		if err := h.hooks.RunPre(context.Background(), hooks.Input{
-			Op: "add", Actor: hooks.ActorMCP, Root: h.root,
-		}); err != nil {
-			return nil, invalid("", err.Error())
-		}
-		res := batch(a.Items, func(_ int, in mcpschemas.AddItemArgumentsItemsElem) (backlog.Item, error) {
+	return oneOrBatch(writeMode[mcpschemas.AddItemArgumentsItemsElem]{
+		items:     a.Items,
+		hasSingle: addSingleForm(&a),
+		preBatch:  func() error { return h.runPre(ctx, "add") },
+		runBatch: func(_ int, in mcpschemas.AddItemArgumentsItemsElem) (backlog.Item, error) {
 			return backlog.Add(h.root, addDraft(
 				in.Title, in.Section, string(in.Priority), in.Topics, in.BlockedBy, in.Related, derefString(in.Body),
 			))
-		})
-		h.postBatch("add", res)
-		return res, nil
-	}
-	if a.Title == nil || a.Section == nil {
-		return nil, invalid("/title", "title and section are required without items")
-	}
-	if err := h.hooks.RunPre(context.Background(), hooks.Input{
-		Op: "add", Actor: hooks.ActorMCP, Root: h.root,
-	}); err != nil {
-		return nil, invalid("", err.Error())
-	}
-	it, err := backlog.Add(
-		h.root,
-		addDraft(*a.Title, *a.Section, string(a.Priority), a.Topics, a.BlockedBy, a.Related, derefString(a.Body)),
-	)
-	if err != nil {
-		return nil, backlog.Classify(err)
-	}
-	h.hooks.RunPost(context.Background(), hooks.Input{
-		Op: "add", Actor: hooks.ActorMCP, Root: h.root,
-		ItemIDs: []string{it.ID}, Changes: []hooks.Change{mcpHookChange(it)},
+		},
+		postBatch: func(res mcpschemas.ItemBatchOutput) { h.postBatch(ctx, "add", res) },
+		runSingle: func() (backlog.Item, error) {
+			if a.Title == nil || a.Section == nil {
+				return backlog.Item{}, invalid("/title", "title and section are required without items")
+			}
+			if err := h.runPre(ctx, "add"); err != nil {
+				return backlog.Item{}, err
+			}
+			it, err := backlog.Add(
+				h.root,
+				addDraft(
+					*a.Title, *a.Section, string(a.Priority),
+					a.Topics, a.BlockedBy, a.Related, derefString(a.Body),
+				),
+			)
+			if err != nil {
+				return backlog.Item{}, backlog.Classify(err)
+			}
+			h.runPost(ctx, "add", it)
+			return it, nil
+		},
 	})
-	return outputItem(it), nil
 }
 
 // addDraft builds the library draft of one add_item payload, defaulting the
@@ -229,19 +224,15 @@ var transitionOps = map[mcpschemas.TransitionArgumentsAction]func(string, backlo
 }
 
 // transition moves one item between states, with the action picking the move.
-func (h *handlers) transition(_ context.Context, raw json.RawMessage) (any, error) {
+func (h *handlers) transition(ctx context.Context, raw json.RawMessage) (any, error) {
 	var a mcpschemas.TransitionArguments
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
-	if a.Items != nil {
-		if a.Ref != nil || a.Action != nil {
-			return nil, mixedForm()
-		}
-		if len(a.Items) == 0 {
-			return nil, invalid("/items", "items must contain at least one entry")
-		}
-		res := batch(a.Items, func(i int, in mcpschemas.TransitionArgumentsItemsElem) (backlog.Item, error) {
+	return oneOrBatch(writeMode[mcpschemas.TransitionArgumentsItemsElem]{
+		items:     a.Items,
+		hasSingle: a.Ref != nil || a.Action != nil,
+		runBatch: func(i int, in mcpschemas.TransitionArgumentsItemsElem) (backlog.Item, error) {
 			op, ok := transitionOps[mcpschemas.TransitionArgumentsAction(in.Action)]
 			if !ok {
 				return backlog.Item{}, invalid(
@@ -253,97 +244,95 @@ func (h *handlers) transition(_ context.Context, raw json.RawMessage) (any, erro
 			if err != nil {
 				return backlog.Item{}, err
 			}
-			if err := h.hooks.RunPre(context.Background(), hooks.Input{
-				Op: string(in.Action), Actor: hooks.ActorMCP, Root: h.root, ItemIDs: []string{ref.ID},
-			}); err != nil {
-				return backlog.Item{}, invalid("", err.Error())
+			if err := h.runPre(ctx, string(in.Action), ref.ID); err != nil {
+				return backlog.Item{}, err
 			}
 			return op(h.root, ref)
-		})
-		h.postBatch("transition", res)
-		return res, nil
-	}
-	if a.Ref == nil || a.Action == nil {
-		return nil, invalid("/ref", "ref and action are required without items")
-	}
-	op, ok := transitionOps[*a.Action]
-	if !ok {
-		return nil, invalid("/action", fmt.Sprintf("unknown action %q", *a.Action))
-	}
-	ref, err := parseRef(*a.Ref)
-	if err != nil {
-		return nil, err
-	}
-	actionName := string(*a.Action)
-	if err := h.hooks.RunPre(context.Background(), hooks.Input{
-		Op: actionName, Actor: hooks.ActorMCP, Root: h.root, ItemIDs: []string{ref.ID},
-	}); err != nil {
-		return nil, invalid("", err.Error())
-	}
-	it, err := op(h.root, ref)
-	if err != nil {
-		return nil, backlog.Classify(err)
-	}
-	h.hooks.RunPost(context.Background(), hooks.Input{
-		Op: actionName, Actor: hooks.ActorMCP, Root: h.root,
-		ItemIDs: []string{it.ID}, Changes: []hooks.Change{mcpHookChange(it)},
+		},
+		postBatch: func(res mcpschemas.ItemBatchOutput) { h.postBatch(ctx, "transition", res) },
+		runSingle: func() (backlog.Item, error) {
+			if a.Ref == nil || a.Action == nil {
+				return backlog.Item{}, invalid("/ref", "ref and action are required without items")
+			}
+			op, ok := transitionOps[*a.Action]
+			if !ok {
+				return backlog.Item{}, invalid("/action", fmt.Sprintf("unknown action %q", *a.Action))
+			}
+			ref, err := parseRef(*a.Ref)
+			if err != nil {
+				return backlog.Item{}, err
+			}
+			actionName := string(*a.Action)
+			if err := h.runPre(ctx, actionName, ref.ID); err != nil {
+				return backlog.Item{}, err
+			}
+			it, err := op(h.root, ref)
+			if err != nil {
+				return backlog.Item{}, backlog.Classify(err)
+			}
+			h.runPost(ctx, actionName, it)
+			return it, nil
+		},
 	})
-	return outputItem(it), nil
 }
 
-func (h *handlers) set(_ context.Context, raw json.RawMessage) (any, error) {
+func (h *handlers) set(ctx context.Context, raw json.RawMessage) (any, error) {
 	var a mcpschemas.SetArguments
 	if err := decode(raw, &a); err != nil {
 		return nil, err
 	}
-	if a.Items != nil {
-		if setSingleForm(&a) {
-			return nil, mixedForm()
-		}
-		if len(a.Items) == 0 {
-			return nil, invalid("/items", "items must contain at least one entry")
-		}
-		if err := h.hooks.RunPre(context.Background(), hooks.Input{
-			Op: "set", Actor: hooks.ActorMCP, Root: h.root,
-		}); err != nil {
-			return nil, invalid("", err.Error())
-		}
+	return oneOrBatch(writeMode[mcpschemas.SetArgumentsItemsElem]{
+		items:     a.Items,
+		hasSingle: setSingleForm(&a),
+		preBatch:  func() error { return h.runPre(ctx, "set") },
 		//nolint:contextcheck // writes are short and run under the lock; only a listing is cancelable
-		res := batch(a.Items, func(i int, in mcpschemas.SetArgumentsItemsElem) (backlog.Item, error) {
+		runBatch: func(i int, in mcpschemas.SetArgumentsItemsElem) (backlog.Item, error) {
 			ref, err := parseRefAt(in.Ref, fmt.Sprintf("/items/%d/ref", i))
 			if err != nil {
 				return backlog.Item{}, err
 			}
 			return backlog.Set(h.root, ref, setPatch(in.Priority, in.Section, in.Topics, in.BlockedBy, in.Related))
-		})
-		h.postBatch("set", res)
-		return res, nil
-	}
-	if a.Ref == nil {
-		return nil, invalid("/ref", "ref is required without items")
-	}
-	ref, err := parseRef(*a.Ref)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.hooks.RunPre(context.Background(), hooks.Input{
-		Op: "set", Actor: hooks.ActorMCP, Root: h.root, ItemIDs: []string{ref.ID},
-	}); err != nil {
-		return nil, invalid("", err.Error())
-	}
-	//nolint:contextcheck // writes are short and run under the lock; only a listing is cancelable
-	it, err := backlog.Set(h.root, ref, setPatch(a.Priority, a.Section, a.Topics, a.BlockedBy, a.Related))
-	if err != nil {
-		return nil, backlog.Classify(err)
-	}
-	h.hooks.RunPost(context.Background(), hooks.Input{
-		Op: "set", Actor: hooks.ActorMCP, Root: h.root,
-		ItemIDs: []string{it.ID}, Changes: []hooks.Change{mcpHookChange(it)},
+		},
+		postBatch: func(res mcpschemas.ItemBatchOutput) { h.postBatch(ctx, "set", res) },
+		runSingle: func() (backlog.Item, error) {
+			if a.Ref == nil {
+				return backlog.Item{}, invalid("/ref", "ref is required without items")
+			}
+			ref, err := parseRef(*a.Ref)
+			if err != nil {
+				return backlog.Item{}, err
+			}
+			if err := h.runPre(ctx, "set", ref.ID); err != nil {
+				return backlog.Item{}, err
+			}
+			//nolint:contextcheck // writes are short and run under the lock; only a listing is cancelable
+			it, err := backlog.Set(h.root, ref, setPatch(a.Priority, a.Section, a.Topics, a.BlockedBy, a.Related))
+			if err != nil {
+				return backlog.Item{}, backlog.Classify(err)
+			}
+			h.runPost(ctx, "set", it)
+			return it, nil
+		},
 	})
-	return outputItem(it), nil
 }
 
-func (h *handlers) postBatch(op string, out mcpschemas.ItemBatchOutput) {
+func (h *handlers) runPre(ctx context.Context, op string, itemIDs ...string) error {
+	if err := h.hooks.RunPre(ctx, hooks.Input{
+		Op: op, Actor: hooks.ActorMCP, Root: h.root, ItemIDs: itemIDs,
+	}); err != nil {
+		return invalid("", err.Error())
+	}
+	return nil
+}
+
+func (h *handlers) runPost(ctx context.Context, op string, it backlog.Item) {
+	h.hooks.RunPost(ctx, hooks.Input{
+		Op: op, Actor: hooks.ActorMCP, Root: h.root,
+		ItemIDs: []string{it.ID}, Changes: []hooks.Change{mcpHookChange(it)},
+	})
+}
+
+func (h *handlers) postBatch(ctx context.Context, op string, out mcpschemas.ItemBatchOutput) {
 	if h.hooks == nil {
 		return
 	}
@@ -375,7 +364,7 @@ func (h *handlers) postBatch(op string, out mcpschemas.ItemBatchOutput) {
 	if len(ids) == 0 {
 		return
 	}
-	h.hooks.RunPost(context.Background(), hooks.Input{
+	h.hooks.RunPost(ctx, hooks.Input{
 		Op: op, Actor: hooks.ActorMCP, Root: h.root, ItemIDs: ids, Changes: changes,
 	})
 }
@@ -400,6 +389,44 @@ func setPatch[P ~string](priority *P, section *string, topics, blockedBy, relate
 		patch.Related = &related
 	}
 	return patch
+}
+
+// writeMode holds the single-item and batch callbacks of a write tool call.
+type writeMode[T any] struct {
+	items     []T
+	hasSingle bool
+	preBatch  func() error
+	runBatch  func(int, T) (backlog.Item, error)
+	postBatch func(mcpschemas.ItemBatchOutput)
+	runSingle func() (backlog.Item, error)
+}
+
+// oneOrBatch dispatches a write tool call to its batch or single-item form,
+// rejecting mixed forms and empty batches.
+func oneOrBatch[T any](mode writeMode[T]) (any, error) {
+	if mode.items == nil {
+		it, err := mode.runSingle()
+		if err != nil {
+			return nil, err
+		}
+		return outputItem(it), nil
+	}
+	if mode.hasSingle {
+		return nil, mixedForm()
+	}
+	if len(mode.items) == 0 {
+		return nil, invalid("/items", errItemsEmpty)
+	}
+	if mode.preBatch != nil {
+		if err := mode.preBatch(); err != nil {
+			return nil, err
+		}
+	}
+	res := batch(mode.items, mode.runBatch)
+	if mode.postBatch != nil {
+		mode.postBatch(res)
+	}
+	return res, nil
 }
 
 // batch runs one write per element and keeps every result in input order. A
@@ -447,7 +474,7 @@ func setSingleForm(a *mcpschemas.SetArguments) bool {
 func publicError(err error) string {
 	kind, ok := errkind.KindOf(backlog.Classify(err))
 	if !ok {
-		return "The backend failed to handle this item."
+		return errBackendFailed
 	}
 	switch kind {
 	case errkind.KindInvalid:
@@ -473,7 +500,7 @@ func publicError(err error) string {
 	case errkind.KindPrecondition:
 		return backlogMessages.Precondition
 	default:
-		return "The backend failed to handle this item."
+		return errBackendFailed
 	}
 }
 
@@ -486,17 +513,11 @@ func parseRef(s string) (backlog.Ref, error) {
 // parseRefAt is parseRef with the JSON Pointer of the field, so a batch element
 // names its own position.
 func parseRefAt(s, pointer string) (backlog.Ref, error) {
-	project, id, qualified := strings.Cut(s, "#")
-	if !qualified {
-		if s == "" {
-			return backlog.Ref{}, invalid(pointer, "an item reference is required")
-		}
-		return backlog.Ref{ID: s}, nil
+	ref, err := backlog.ParseRef(s)
+	if err != nil {
+		return backlog.Ref{}, invalid(pointer, err.Error())
 	}
-	if project == "" || id == "" {
-		return backlog.Ref{}, invalid(pointer, fmt.Sprintf("reference %q must be <project>#<id>", s))
-	}
-	return backlog.Ref{Project: project, ID: id}, nil
+	return ref, nil
 }
 
 // decode unmarshals the arguments. The schema has already validated them, so a
@@ -551,36 +572,31 @@ func outputItem(it backlog.Item) mcpschemas.ItemOutput {
 	return out
 }
 
-// listOutputItem is outputItem for the list wrapper's element type. The body is
-// left out unless includeBody is set.
+// listOutputItem converts a library item to the list wrapper's element type
+// via outputItem. The body is left out unless includeBody is set.
 func listOutputItem(it backlog.Item, includeBody bool) mcpschemas.ListItemsOutputItemsElem {
+	base := outputItem(it)
 	out := mcpschemas.ListItemsOutputItemsElem{
-		ID:        it.ID,
-		Project:   it.Project,
-		Title:     it.Title,
-		Priority:  mcpschemas.ListItemsOutputItemsElemPriority(it.Priority),
-		Section:   it.Section,
-		State:     mcpschemas.ListItemsOutputItemsElemState(it.State),
-		Path:      it.Path,
-		Topics:    nonNil(it.Topics),
-		BlockedBy: nonNil(it.BlockedBy),
-		Related:   nonNil(it.Related),
-		Blocked:   it.Blocked,
+		ID:        base.ID,
+		Project:   base.Project,
+		Title:     base.Title,
+		Priority:  mcpschemas.ListItemsOutputItemsElemPriority(base.Priority),
+		Section:   base.Section,
+		State:     mcpschemas.ListItemsOutputItemsElemState(base.State),
+		Path:      base.Path,
+		Topics:    base.Topics,
+		BlockedBy: base.BlockedBy,
+		Related:   base.Related,
+		Blocked:   base.Blocked,
+		CreatedAt: base.CreatedAt,
+		DoneAt:    base.DoneAt,
 	}
 	if includeBody {
-		out.Body = it.Body
+		out.Body = base.Body
 	}
-	if it.Resolution != "" {
-		resolution := mcpschemas.ListItemsOutputItemsElemResolution(it.Resolution)
+	if base.Resolution != nil {
+		resolution := mcpschemas.ListItemsOutputItemsElemResolution(*base.Resolution)
 		out.Resolution = &resolution
-	}
-	if !it.CreatedAt.IsZero() {
-		created := it.CreatedAt.UTC()
-		out.CreatedAt = &created
-	}
-	if !it.DoneAt.IsZero() {
-		done := it.DoneAt.UTC()
-		out.DoneAt = &done
 	}
 	return out
 }

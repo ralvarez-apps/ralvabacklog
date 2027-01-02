@@ -79,3 +79,38 @@ func TestFileNamePattern(t *testing.T) {
 		}
 	}
 }
+
+func TestParseRef(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name    string
+		in      string
+		want    Ref
+		wantErr string
+	}{
+		{name: "local", in: "k7f3qz", want: Ref{ID: "k7f3qz"}},
+		{name: "qualified", in: "ralvadeck#m4x9pa", want: Ref{Project: "ralvadeck", ID: "m4x9pa"}},
+		{name: "empty", in: "", wantErr: "an item reference is required"},
+		{name: "missing project", in: "#aaaaaa", wantErr: `reference "#aaaaaa" must be <project>#<id>`},
+		{name: "missing id", in: "proj#", wantErr: `reference "proj#" must be <project>#<id>`},
+		{name: "hash only", in: "#", wantErr: `reference "#" must be <project>#<id>`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := ParseRef(tc.in)
+			if tc.wantErr != "" {
+				if err == nil || err.Error() != tc.wantErr {
+					t.Fatalf("ParseRef(%q) err = %v, want %q", tc.in, err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ParseRef(%q) unexpected err: %v", tc.in, err)
+			}
+			if got != tc.want {
+				t.Fatalf("ParseRef(%q) = %+v, want %+v", tc.in, got, tc.want)
+			}
+		})
+	}
+}

@@ -317,22 +317,11 @@ func writeMigrated(root, slug string, mi MigrationItem) (Item, error) {
 	if err != nil {
 		return Item{}, err
 	}
-	for range maxIDAttempts {
-		id, err := newID()
-		if err != nil {
-			return Item{}, err
-		}
-		rel := filepath.Join(dirOf(mi.State), id+"-"+slugify(mi.Title)+".md")
-		err = createExclusive(filepath.Join(root, rel), doc)
-		if errors.Is(err, fs.ErrExist) {
-			continue
-		}
-		if err != nil {
-			return Item{}, err
-		}
-		return fm.toItem(id, slug, mi.State, rel, mi.Body), nil
+	id, rel, err := allocID(root, mi.State, mi.Title, doc, nil)
+	if err != nil {
+		return Item{}, err
 	}
-	return Item{}, fmt.Errorf("backlog: no free id after %d attempts", maxIDAttempts)
+	return fm.toItem(id, slug, mi.State, rel, mi.Body), nil
 }
 
 // Section returns the section the item gets when it is migrated.

@@ -102,6 +102,7 @@ func TestExitCodes(t *testing.T) {
 		{"add without section", []string{"add", "x", "--root", root}, exitUsage},
 		{"set without fields", []string{"set", "aaaaaa", "--root", root}, exitUsage},
 		{"bad state filter", []string{"list", "--state", "later", "--root", root}, exitUsage},
+		{"bad priority filter", []string{"list", "--priority", "p9", "--root", root}, exitUsage},
 		{"bad reference", []string{"start", "#aaaaaa", "--root", root}, exitUsage},
 		{"unknown subcommand", []string{"nope", "--root", root}, exitUsage},
 		{"unknown item", []string{"start", "zzzzzz", "--root", root}, exitNotFound},

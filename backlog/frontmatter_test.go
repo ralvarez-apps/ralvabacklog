@@ -137,3 +137,19 @@ func TestDecodeStrictEmptyDocument(t *testing.T) {
 		t.Fatalf("broken YAML should fail, got %v", err)
 	}
 }
+
+func TestValidatePriority(t *testing.T) {
+	t.Parallel()
+	for _, p := range []Priority{P0, P1, P2, P3} {
+		if err := ValidatePriority(p); err != nil {
+			t.Errorf("ValidatePriority(%q) unexpected err: %v", p, err)
+		}
+	}
+	for _, bad := range []Priority{"", "p4", "P1"} {
+		err := ValidatePriority(bad)
+		want := `priority "` + string(bad) + `" must be p0, p1, p2 or p3`
+		if err == nil || err.Error() != want {
+			t.Errorf("ValidatePriority(%q) err = %v, want %q", bad, err, want)
+		}
+	}
+}

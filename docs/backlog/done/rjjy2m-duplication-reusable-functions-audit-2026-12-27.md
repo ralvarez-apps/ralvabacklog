@@ -15,3 +15,5 @@ Audit 2026-12-27 — Duplication -> reusable functions.
 - `internal/mcp/handlers.go:346,372` — `"The backend failed to handle this item."` ×2 — const.
 
 Source: repo-audit-2026-12-27/cluster reports
+
+**2027-01-02 done:** Resolved all 6 duplication findings (`allocIDWith`, `backlog.ParseRef`, `backlog.ValidatePriority`, `errItemsEmpty`/`errBackendFailed`, `outputItem` normalization reuse) with tests. `go test -race ./...` (151 passed) passes.

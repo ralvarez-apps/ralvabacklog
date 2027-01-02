@@ -15,3 +15,5 @@ Follow-up of the 2026-12-20 MCP audit.
 Status 2026-12-20: `list_items` gained `include_body` (default false) and the repeated `dataNote` left the 6 tool descriptions (kept once in instructions). Nothing remains.
 
 Status 2026-12-20: `transition` now declares destructive (it can `drop`); test added. Nothing else remains.
+
+**2027-01-02 done:** Verified already complete in code (`include_body` defaults false, single `dataNote` in `internal/mcp/server.go:28-29`, `Destructive: true` on `transition`). `go test -race ./...` (151 passed) and `rbg check` pass.

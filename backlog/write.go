@@ -36,29 +36,51 @@ func Add(root string, in Draft) (Item, error) {
 		if err != nil {
 			return err
 		}
-		for range maxIDAttempts {
-			id, err := newID()
-			if err != nil {
-				return err
-			}
-			if _, taken := states[id]; taken {
-				continue
-			}
-			rel := filepath.Join(dirOf(StatePending), id+"-"+slugify(in.Title)+".md")
-			err = createExclusive(filepath.Join(root, rel), doc)
-			if errors.Is(err, fs.ErrExist) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			out = fm.toItem(id, proj.Slug, StatePending, rel, in.Body)
-			out.Blocked = isBlocked(out, states)
-			return nil
+		id, rel, err := allocID(root, StatePending, in.Title, doc, states)
+		if err != nil {
+			return err
 		}
-		return fmt.Errorf("backlog: no free id after %d attempts", maxIDAttempts)
+		out = fm.toItem(id, proj.Slug, StatePending, rel, in.Body)
+		out.Blocked = isBlocked(out, states)
+		return nil
 	})
 	return out, err
+}
+
+// allocID picks a random id not in taken and creates the item file exclusively,
+// retrying on collisions in taken or on disk.
+func allocID(root string, state State, title, doc string, taken map[string]State) (id, rel string, err error) {
+	return allocIDWith(newID, root, state, title, doc, taken)
+}
+
+func allocIDWith(
+	gen func() (string, error),
+	root string,
+	state State,
+	title, doc string,
+	taken map[string]State,
+) (id, rel string, err error) {
+	slug := slugify(title)
+	dir := dirOf(state)
+	for range maxIDAttempts {
+		id, err = gen()
+		if err != nil {
+			return "", "", err
+		}
+		if _, exists := taken[id]; exists {
+			continue
+		}
+		rel = filepath.Join(dir, id+"-"+slug+".md")
+		err = createExclusive(filepath.Join(root, rel), doc)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return "", "", err
+		}
+		return id, rel, nil
+	}
+	return "", "", fmt.Errorf("backlog: no free id after %d attempts", maxIDAttempts)
 }
 
 // Start moves an item from pending/ to active/.

@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -231,8 +230,8 @@ func (a *app) listCmd() *cobra.Command {
 			}
 			for _, p := range priorities {
 				pr := backlog.Priority(p)
-				if !slices.Contains([]backlog.Priority{backlog.P0, backlog.P1, backlog.P2, backlog.P3}, pr) {
-					return usageError{err: fmt.Errorf("priority %q must be p0, p1, p2 or p3", p)}
+				if err := backlog.ValidatePriority(pr); err != nil {
+					return usageError{err: err}
 				}
 				filter.Priorities = append(filter.Priorities, pr)
 			}
@@ -416,17 +415,11 @@ func (a *app) renderItems(cmd *cobra.Command, items []backlog.Item) error {
 
 // parseRef accepts "<id>" or "<project>#<id>".
 func parseRef(s string) (backlog.Ref, error) {
-	project, id, qualified := strings.Cut(s, "#")
-	if !qualified {
-		if s == "" {
-			return backlog.Ref{}, usageError{err: errors.New("an item reference is required")}
-		}
-		return backlog.Ref{ID: s}, nil
+	ref, err := backlog.ParseRef(s)
+	if err != nil {
+		return backlog.Ref{}, usageError{err: err}
 	}
-	if project == "" || id == "" {
-		return backlog.Ref{}, usageError{err: fmt.Errorf("reference %q must be <project>#<id>", s)}
-	}
-	return backlog.Ref{Project: project, ID: id}, nil
+	return ref, nil
 }
 
 func parseState(s string) (backlog.State, error) {
