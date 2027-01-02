@@ -1,0 +1,11 @@
+stateDiagram-v2
+  [*] --> pending : add / migrate
+  pending --> active : start
+  pending --> done : done
+  active --> done : done
+  done --> pending : reopen (clears resolution)
+  archive --> pending : reopen (clears resolution)
+  pending --> archive : archive / drop (resolution=dropped)
+  active --> archive : archive / drop (resolution=dropped)
+  done --> archive : archive / drop (resolution=dropped)
+  note right of pending : Set edits frontmatter in place across all states

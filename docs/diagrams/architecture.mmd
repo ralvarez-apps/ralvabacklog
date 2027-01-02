@@ -1,0 +1,35 @@
+flowchart LR
+  subgraph Entry["Entry points"]
+    CLI["cmd/rbg -> internal/cli (Cobra)"]
+    MCP["internal/mcp (stdio MCP server, --read-only)"]
+  end
+
+  subgraph Support["Contracts and cross-cutting"]
+    Hooks["internal/hooks (pre/post JSON envelope)"]
+    Schemas["contracts/yaml + contracts/schema/mcp"]
+    Gen["contracts/gen/go (backlog, mcp)"]
+    GitDates["gitdates (go-git, HEAD-keyed cache)"]
+  end
+
+  subgraph Core["Single write path"]
+    Lib["backlog (Add, Start, Done, Reopen, Archive, Drop, Set, List, Get, Check, WriteMigration)"]
+  end
+
+  subgraph Storage["Repository filesystem"]
+    Store["docs/backlog/state/id-slug.md + project.md + .lock"]
+    Git["Git history"]
+  end
+
+  Site["site/ (gen-data.mjs -> React 19 + Three.js)"]
+
+  CLI --> Hooks
+  MCP --> Hooks
+  CLI --> Lib
+  MCP --> Lib
+  MCP --> Schemas
+  Schemas --> Gen
+  Lib --> GitDates
+  GitDates --> Git
+  Lib --> Store
+  Hooks -.->|"RBG_ROOT metadata only"| Store
+  Site -.->|"reads source + backlog"| Store

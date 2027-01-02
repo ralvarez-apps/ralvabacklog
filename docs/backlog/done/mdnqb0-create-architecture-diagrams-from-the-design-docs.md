@@ -13,3 +13,5 @@ Work:
 - the pipeline task and rule are already in place;
 Done means: a reader can see the architecture and its main flows from
 `docs/diagrams/` without reading the design docs.
+
+**2027-01-02 done:** Added `docs/diagrams/{architecture,mutation-flow,state-lifecycle}.{mmd,svg}` and `docs/diagrams/README.md`. `task docs:diagrams` exits 0 and `task docs:lint` reports 47 docs, 0 errors, 0 warnings.

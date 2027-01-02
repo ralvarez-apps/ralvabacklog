@@ -1,0 +1,24 @@
+sequenceDiagram
+  actor Caller as CLI or MCP client
+  participant Surface as internal/cli or internal/mcp
+  participant Hooks as internal/hooks
+  participant Lib as backlog (write path)
+  participant FS as docs/backlog/ (.lock + items)
+
+  Caller->>Surface: Mutate (add, start, done, reopen, archive, drop, set, migrate)
+  Surface->>Hooks: RunPre (JSON envelope on stdin)
+  alt Pre-hook fails or times out
+    Hooks-->>Surface: Non-zero exit / timeout
+    Surface-->>Caller: Abort before disk write
+  else Pre-hooks pass
+    Surface->>Lib: Call single write-path function
+    Lib->>FS: acquireLock (.lock exclusive)
+    Lib->>FS: Validate frontmatter, writeAtomic or os.Rename
+    Lib->>FS: Release .lock
+    Lib-->>Surface: Updated Item(s)
+    opt CLI --commit
+      Surface->>FS: Commit scoped backlog changes
+    end
+    Surface->>Hooks: RunPost (warn-only on stderr, MCP stdout redirected)
+    Surface-->>Caller: Structured result
+  end
