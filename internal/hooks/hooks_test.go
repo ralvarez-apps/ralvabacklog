@@ -39,19 +39,28 @@ func TestRunPreBlocksOnFailureAndAllowsOnZero(t *testing.T) {
 	var stderr bytes.Buffer
 	runner := &hooks.Runner{GlobalPath: global, Stdout: &stderr, Stderr: &stderr}
 
-	err := runner.RunPre(context.Background(), hooks.Input{Op: "done", Actor: hooks.ActorCLI, Root: root, ItemIDs: []string{"k7f3qz"}})
+	err := runner.RunPre(
+		context.Background(),
+		hooks.Input{Op: "done", Actor: hooks.ActorCLI, Root: root, ItemIDs: []string{"k7f3qz"}},
+	)
 	if err == nil || !strings.Contains(err.Error(), "block") {
 		t.Fatalf("expected pre-hook block error, got %v", err)
 	}
 
 	// Non-matching op succeeds without running hook.
-	if err := runner.RunPre(context.Background(), hooks.Input{Op: "add", Actor: hooks.ActorCLI, Root: root}); err != nil {
+	if err := runner.RunPre(
+		context.Background(),
+		hooks.Input{Op: "add", Actor: hooks.ActorCLI, Root: root},
+	); err != nil {
 		t.Fatalf("non-matching op failed: %v", err)
 	}
 
 	// RBG_NO_HOOKS=1 bypasses pre-hook.
 	t.Setenv(hooks.EnvNoHooks, "1")
-	if err := runner.RunPre(context.Background(), hooks.Input{Op: "done", Actor: hooks.ActorCLI, Root: root}); err != nil {
+	if err := runner.RunPre(
+		context.Background(),
+		hooks.Input{Op: "done", Actor: hooks.ActorCLI, Root: root},
+	); err != nil {
 		t.Fatalf("RBG_NO_HOOKS=1 did not bypass pre-hook: %v", err)
 	}
 }
@@ -112,7 +121,8 @@ func TestRunPostNeverFailsAndPassesCleanEnvelope(t *testing.T) {
 	if err := json.Unmarshal(rawJSON, &env); err != nil {
 		t.Fatalf("decode envelope: %v", err)
 	}
-	if env.SchemaVersion != 1 || env.HookPhase != hooks.PhasePost || env.Op != "done" || env.Actor != hooks.ActorMCP || !env.Committed {
+	if env.SchemaVersion != 1 || env.HookPhase != hooks.PhasePost || env.Op != "done" || env.Actor != hooks.ActorMCP ||
+		!env.Committed {
 		t.Fatalf("unexpected envelope: %+v", env)
 	}
 	if len(env.EventID) != 36 || env.EventID[14] != '7' {
@@ -121,6 +131,7 @@ func TestRunPostNeverFailsAndPassesCleanEnvelope(t *testing.T) {
 }
 
 func TestRunPreTimeout(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	global := filepath.Join(t.TempDir(), "hooks.json")
 	writeHooksFile(t, global, hooks.ConfigFile{

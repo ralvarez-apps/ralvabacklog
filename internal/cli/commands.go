@@ -86,7 +86,7 @@ func (a *app) addCmd() *cobra.Command {
 			if err := a.hooks.RunPre(cmd.Context(), hooks.Input{
 				Op: "add", Actor: hooks.ActorCLI, Root: a.root,
 			}); err != nil {
-				return err
+				return fmt.Errorf("run pre-hooks: %w", err)
 			}
 			item, err := backlog.Add(a.root, backlog.Draft{
 				Title:     args[0],
@@ -128,7 +128,7 @@ func (a *app) transitionCmd(name, short string, op func(string, backlog.Ref) (ba
 			if err := a.hooks.RunPre(cmd.Context(), hooks.Input{
 				Op: name, Actor: hooks.ActorCLI, Root: a.root, ItemIDs: []string{ref.ID},
 			}); err != nil {
-				return err
+				return fmt.Errorf("run pre-hooks: %w", err)
 			}
 			item, err := op(a.root, ref)
 			if err != nil {
@@ -189,7 +189,7 @@ func (a *app) setCmd() *cobra.Command {
 			if err := a.hooks.RunPre(cmd.Context(), hooks.Input{
 				Op: "set", Actor: hooks.ActorCLI, Root: a.root, ItemIDs: []string{ref.ID},
 			}); err != nil {
-				return err
+				return fmt.Errorf("run pre-hooks: %w", err)
 			}
 			item, err := backlog.Set(a.root, ref, patch)
 			if err != nil {
@@ -321,7 +321,7 @@ func (a *app) migrateCmd() *cobra.Command {
 			if err := a.hooks.RunPre(cmd.Context(), hooks.Input{
 				Op: "migrate", Actor: hooks.ActorCLI, Root: a.root,
 			}); err != nil {
-				return err
+				return fmt.Errorf("run pre-hooks: %w", err)
 			}
 			created, err := backlog.WriteMigration(a.root, slug, name, items)
 			if err != nil {
@@ -336,9 +336,9 @@ func (a *app) migrateCmd() *cobra.Command {
 			}
 			ids := make([]string, 0, len(created))
 			changes := make([]hooks.Change, 0, len(created))
-			for _, it := range created {
-				ids = append(ids, it.ID)
-				changes = append(changes, itemHookChange(it))
+			for i := range created {
+				ids = append(ids, created[i].ID)
+				changes = append(changes, itemHookChange(created[i]))
 			}
 			a.hooks.RunPost(cmd.Context(), hooks.Input{
 				Op: "migrate", Actor: hooks.ActorCLI, Root: a.root,

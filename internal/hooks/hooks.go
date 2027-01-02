@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -44,7 +45,10 @@ const (
 	repoSubdir   = ".rbg"
 	hooksFile    = "hooks.json"
 
+	hookEnvVars = 3
+
 	uuidV7Bytes             = 16
+	uuidVersionMask         = 0x0f
 	uuidVersion7HighNibble  = 0x70
 	uuidVariantRFC9562Mask  = 0x3f
 	uuidVariantRFC9562Value = 0x80
@@ -212,7 +216,12 @@ func loadFile(path, source string) ([]Spec, error) {
 		return nil, fmt.Errorf("hooks: parse %s: %w", path, err)
 	}
 	if cfg.SchemaVersion != 0 && cfg.SchemaVersion != SchemaVersion {
-		return nil, fmt.Errorf("hooks: %s: unsupported schema_version %d (want %d)", path, cfg.SchemaVersion, SchemaVersion)
+		return nil, fmt.Errorf(
+			"hooks: %s: unsupported schema_version %d (want %d)",
+			path,
+			cfg.SchemaVersion,
+			SchemaVersion,
+		)
 	}
 
 	out := make([]Spec, 0, len(cfg.Hooks))
@@ -322,7 +331,7 @@ func (r *Runner) execOne(ctx context.Context, spec Spec, phase Phase, in Input, 
 		if errors.Is(hookCtx.Err(), context.DeadlineExceeded) {
 			return fmt.Errorf("timed out after %s", timeout)
 		}
-		return err
+		return fmt.Errorf("run %s: %w", spec.Command[0], err)
 	}
 
 	return nil
@@ -406,7 +415,7 @@ func minimalEnv(phase Phase, op, root string) []string {
 		"LANG",
 		"LC_ALL",
 	}
-	env := make([]string, 0, len(allow)+3)
+	env := make([]string, 0, len(allow)+hookEnvVars)
 	for _, k := range allow {
 		if v, ok := os.LookupEnv(k); ok {
 			env = append(env, k+"="+v)
@@ -426,14 +435,10 @@ func newUUIDv7() (string, error) {
 	if _, err := io.ReadFull(rand.Reader, b[:]); err != nil {
 		return "", fmt.Errorf("hooks: uuid v7: %w", err)
 	}
-	ms := uint64(time.Now().UTC().UnixMilli())
-	b[0] = byte(ms >> 40)
-	b[1] = byte(ms >> 32)
-	b[2] = byte(ms >> 24)
-	b[3] = byte(ms >> 16)
-	b[4] = byte(ms >> 8)
-	b[5] = byte(ms)
-	b[6] = (b[6] & 0x0f) | uuidVersion7HighNibble
+	var ts [8]byte
+	binary.BigEndian.PutUint64(ts[:], uint64(max(0, time.Now().UTC().UnixMilli())))
+	copy(b[0:6], ts[2:8])
+	b[6] = (b[6] & uuidVersionMask) | uuidVersion7HighNibble
 	b[8] = (b[8] & uuidVariantRFC9562Mask) | uuidVariantRFC9562Value
 
 	var out [36]byte

@@ -28,7 +28,7 @@ func (a *app) hookListCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			specs, err := a.hooks.Load(a.root)
 			if err != nil {
-				return err
+				return fmt.Errorf("load hooks: %w", err)
 			}
 			if hooks.Disabled() {
 				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "rbg: hooks disabled via %s\n", hooks.EnvNoHooks)
