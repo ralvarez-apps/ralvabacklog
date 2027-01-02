@@ -10,9 +10,12 @@ package mcp
 import (
 	"log/slog"
 
+	"os"
+
 	"go.ralva.dev/lib/mcpserver"
 
 	"go.ralva.dev/ralvabacklog/backlog"
+	"go.ralva.dev/ralvabacklog/internal/hooks"
 
 	// Aliased because this package is also called mcp.
 	mcpschema "go.ralva.dev/ralvabacklog/contracts/schema/mcp"
@@ -64,7 +67,7 @@ func NewServer(opts Options) (*mcpserver.Server, error) {
 		Messages:     backlogMessages,
 	})
 	schemas := mcpserver.NewSchemaSet(mcpschema.FS, ".")
-	h := &handlers{root: opts.Root, reader: backlog.NewReader()}
+	h := &handlers{root: opts.Root, reader: backlog.NewReader(), hooks: hooks.NewRunner(os.Stderr)}
 
 	tools := h.readTools()
 	if !opts.ReadOnly {

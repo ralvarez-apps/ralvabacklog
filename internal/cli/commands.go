@@ -13,6 +13,7 @@ import (
 	"go.ralva.dev/lib/term/output"
 
 	"go.ralva.dev/ralvabacklog/backlog"
+	"go.ralva.dev/ralvabacklog/internal/hooks"
 )
 
 const (
@@ -83,6 +84,11 @@ func (a *app) addCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if err := a.hooks.RunPre(cmd.Context(), hooks.Input{
+				Op: "add", Actor: hooks.ActorCLI, Root: a.root,
+			}); err != nil {
+				return err
+			}
 			item, err := backlog.Add(a.root, backlog.Draft{
 				Title:     args[0],
 				Priority:  backlog.Priority(priority),
@@ -118,6 +124,11 @@ func (a *app) transitionCmd(name, short string, op func(string, backlog.Ref) (ba
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ref, err := parseRef(args[0])
 			if err != nil {
+				return err
+			}
+			if err := a.hooks.RunPre(cmd.Context(), hooks.Input{
+				Op: name, Actor: hooks.ActorCLI, Root: a.root, ItemIDs: []string{ref.ID},
+			}); err != nil {
 				return err
 			}
 			item, err := op(a.root, ref)
@@ -175,6 +186,11 @@ func (a *app) setCmd() *cobra.Command {
 			}
 			if !changed {
 				return usageError{err: errors.New("set needs at least one field flag")}
+			}
+			if err := a.hooks.RunPre(cmd.Context(), hooks.Input{
+				Op: "set", Actor: hooks.ActorCLI, Root: a.root, ItemIDs: []string{ref.ID},
+			}); err != nil {
+				return err
 			}
 			item, err := backlog.Set(a.root, ref, patch)
 			if err != nil {
@@ -303,15 +319,32 @@ func (a *app) migrateCmd() *cobra.Command {
 				}
 				return renderErr
 			}
+			if err := a.hooks.RunPre(cmd.Context(), hooks.Input{
+				Op: "migrate", Actor: hooks.ActorCLI, Root: a.root,
+			}); err != nil {
+				return err
+			}
 			created, err := backlog.WriteMigration(a.root, slug, name, items)
 			if err != nil {
 				return err
 			}
+			committed := false
 			if commit {
 				if err := commitBacklog(a.root, "backlog: migrate "+slug+" from "+filepath.Base(args[0])); err != nil {
 					return commitError{err: err}
 				}
+				committed = true
 			}
+			ids := make([]string, 0, len(created))
+			changes := make([]hooks.Change, 0, len(created))
+			for _, it := range created {
+				ids = append(ids, it.ID)
+				changes = append(changes, itemHookChange(it))
+			}
+			a.hooks.RunPost(cmd.Context(), hooks.Input{
+				Op: "migrate", Actor: hooks.ActorCLI, Root: a.root,
+				ItemIDs: ids, Changes: changes, Committed: committed,
+			})
 			return a.renderItems(cmd, created)
 		},
 	}
@@ -322,15 +355,41 @@ func (a *app) migrateCmd() *cobra.Command {
 	return cmd
 }
 
-// finish optionally commits the change and then renders the item.
+// finish optionally commits the change, runs post-hooks, and renders the item.
 func (a *app) finish(cmd *cobra.Command, item backlog.Item, verb string, commit bool) error {
+	committed := false
 	if commit {
 		message := fmt.Sprintf("backlog: %s %s %s", verb, item.ID, item.Title)
 		if err := commitBacklog(a.root, message); err != nil {
+			a.hooks.RunPost(cmd.Context(), hooks.Input{
+				Op: verb, Actor: hooks.ActorCLI, Root: a.root,
+				ItemIDs: []string{item.ID}, Changes: []hooks.Change{itemHookChange(item)}, Committed: false,
+			})
 			return commitError{err: err}
 		}
+		committed = true
 	}
+	a.hooks.RunPost(cmd.Context(), hooks.Input{
+		Op: verb, Actor: hooks.ActorCLI, Root: a.root,
+		ItemIDs: []string{item.ID}, Changes: []hooks.Change{itemHookChange(item)}, Committed: committed,
+	})
 	return a.renderItem(cmd, item)
+}
+
+func itemHookChange(it backlog.Item) hooks.Change {
+	return hooks.Change{
+		ID:    it.ID,
+		Title: it.Title,
+		After: &hooks.ItemMeta{
+			State:      string(it.State),
+			Priority:   string(it.Priority),
+			Section:    it.Section,
+			Resolution: it.Resolution,
+			Topics:     it.Topics,
+			BlockedBy:  it.BlockedBy,
+			Related:    it.Related,
+		},
+	}
 }
 
 func (a *app) renderItem(cmd *cobra.Command, item backlog.Item) error {

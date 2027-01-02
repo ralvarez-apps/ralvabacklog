@@ -10,6 +10,7 @@ import (
 	"go.ralva.dev/lib/term/cli"
 
 	"go.ralva.dev/ralvabacklog/backlog"
+	"go.ralva.dev/ralvabacklog/internal/hooks"
 )
 
 // Exit codes. Scripts can branch on them; the message goes to stderr. The
@@ -62,11 +63,15 @@ func Run(args []string, stdout, stderr io.Writer) int {
 type app struct {
 	root    string
 	printer *cli.Printer
+	hooks   *hooks.Runner
 }
 
 // newRootCmd builds the command tree.
 func newRootCmd() *cobra.Command {
-	a := &app{printer: cli.NewPrinter(cli.OutputConfig{Persistent: true})}
+	a := &app{
+		printer: cli.NewPrinter(cli.OutputConfig{Persistent: true}),
+		hooks:   hooks.NewRunner(os.Stderr),
+	}
 	envRoot := os.Getenv("RBG_ROOT")
 	if envRoot == "" {
 		envRoot = defaultRoot
@@ -94,6 +99,7 @@ func newRootCmd() *cobra.Command {
 		a.listCmd(),
 		a.checkCmd(),
 		a.migrateCmd(),
+		a.hookCmd(),
 		a.mcpCmd(),
 	)
 	return root

@@ -11,6 +11,7 @@ import (
 
 	"go.ralva.dev/ralvabacklog/backlog"
 	mcpschemas "go.ralva.dev/ralvabacklog/contracts/gen/go/mcp"
+	"go.ralva.dev/ralvabacklog/internal/hooks"
 )
 
 // handlers drive backlog for each tool. Every handler returns its library
@@ -18,6 +19,23 @@ import (
 type handlers struct {
 	root   string
 	reader *backlog.Reader
+	hooks  *hooks.Runner
+}
+
+func mcpHookChange(it backlog.Item) hooks.Change {
+	return hooks.Change{
+		ID:    it.ID,
+		Title: it.Title,
+		After: &hooks.ItemMeta{
+			State:      string(it.State),
+			Priority:   string(it.Priority),
+			Section:    it.Section,
+			Resolution: it.Resolution,
+			Topics:     it.Topics,
+			BlockedBy:  it.BlockedBy,
+			Related:    it.Related,
+		},
+	}
 }
 
 func (h *handlers) readTools() []tool {
@@ -148,14 +166,26 @@ func (h *handlers) addItem(_ context.Context, raw json.RawMessage) (any, error) 
 		if len(a.Items) == 0 {
 			return nil, invalid("/items", "items must contain at least one entry")
 		}
-		return batch(a.Items, func(_ int, in mcpschemas.AddItemArgumentsItemsElem) (backlog.Item, error) {
+		if err := h.hooks.RunPre(context.Background(), hooks.Input{
+			Op: "add", Actor: hooks.ActorMCP, Root: h.root,
+		}); err != nil {
+			return nil, invalid("", err.Error())
+		}
+		res := batch(a.Items, func(_ int, in mcpschemas.AddItemArgumentsItemsElem) (backlog.Item, error) {
 			return backlog.Add(h.root, addDraft(
 				in.Title, in.Section, string(in.Priority), in.Topics, in.BlockedBy, in.Related, derefString(in.Body),
 			))
-		}), nil
+		})
+		h.postBatch("add", res)
+		return res, nil
 	}
 	if a.Title == nil || a.Section == nil {
 		return nil, invalid("/title", "title and section are required without items")
+	}
+	if err := h.hooks.RunPre(context.Background(), hooks.Input{
+		Op: "add", Actor: hooks.ActorMCP, Root: h.root,
+	}); err != nil {
+		return nil, invalid("", err.Error())
 	}
 	it, err := backlog.Add(
 		h.root,
@@ -164,6 +194,10 @@ func (h *handlers) addItem(_ context.Context, raw json.RawMessage) (any, error) 
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}
+	h.hooks.RunPost(context.Background(), hooks.Input{
+		Op: "add", Actor: hooks.ActorMCP, Root: h.root,
+		ItemIDs: []string{it.ID}, Changes: []hooks.Change{mcpHookChange(it)},
+	})
 	return outputItem(it), nil
 }
 
@@ -207,7 +241,7 @@ func (h *handlers) transition(_ context.Context, raw json.RawMessage) (any, erro
 		if len(a.Items) == 0 {
 			return nil, invalid("/items", "items must contain at least one entry")
 		}
-		return batch(a.Items, func(i int, in mcpschemas.TransitionArgumentsItemsElem) (backlog.Item, error) {
+		res := batch(a.Items, func(i int, in mcpschemas.TransitionArgumentsItemsElem) (backlog.Item, error) {
 			op, ok := transitionOps[mcpschemas.TransitionArgumentsAction(in.Action)]
 			if !ok {
 				return backlog.Item{}, invalid(
@@ -219,8 +253,15 @@ func (h *handlers) transition(_ context.Context, raw json.RawMessage) (any, erro
 			if err != nil {
 				return backlog.Item{}, err
 			}
+			if err := h.hooks.RunPre(context.Background(), hooks.Input{
+				Op: string(in.Action), Actor: hooks.ActorMCP, Root: h.root, ItemIDs: []string{ref.ID},
+			}); err != nil {
+				return backlog.Item{}, invalid("", err.Error())
+			}
 			return op(h.root, ref)
-		}), nil
+		})
+		h.postBatch("transition", res)
+		return res, nil
 	}
 	if a.Ref == nil || a.Action == nil {
 		return nil, invalid("/ref", "ref and action are required without items")
@@ -233,10 +274,20 @@ func (h *handlers) transition(_ context.Context, raw json.RawMessage) (any, erro
 	if err != nil {
 		return nil, err
 	}
+	actionName := string(*a.Action)
+	if err := h.hooks.RunPre(context.Background(), hooks.Input{
+		Op: actionName, Actor: hooks.ActorMCP, Root: h.root, ItemIDs: []string{ref.ID},
+	}); err != nil {
+		return nil, invalid("", err.Error())
+	}
 	it, err := op(h.root, ref)
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}
+	h.hooks.RunPost(context.Background(), hooks.Input{
+		Op: actionName, Actor: hooks.ActorMCP, Root: h.root,
+		ItemIDs: []string{it.ID}, Changes: []hooks.Change{mcpHookChange(it)},
+	})
 	return outputItem(it), nil
 }
 
@@ -252,14 +303,21 @@ func (h *handlers) set(_ context.Context, raw json.RawMessage) (any, error) {
 		if len(a.Items) == 0 {
 			return nil, invalid("/items", "items must contain at least one entry")
 		}
+		if err := h.hooks.RunPre(context.Background(), hooks.Input{
+			Op: "set", Actor: hooks.ActorMCP, Root: h.root,
+		}); err != nil {
+			return nil, invalid("", err.Error())
+		}
 		//nolint:contextcheck // writes are short and run under the lock; only a listing is cancelable
-		return batch(a.Items, func(i int, in mcpschemas.SetArgumentsItemsElem) (backlog.Item, error) {
+		res := batch(a.Items, func(i int, in mcpschemas.SetArgumentsItemsElem) (backlog.Item, error) {
 			ref, err := parseRefAt(in.Ref, fmt.Sprintf("/items/%d/ref", i))
 			if err != nil {
 				return backlog.Item{}, err
 			}
 			return backlog.Set(h.root, ref, setPatch(in.Priority, in.Section, in.Topics, in.BlockedBy, in.Related))
-		}), nil
+		})
+		h.postBatch("set", res)
+		return res, nil
 	}
 	if a.Ref == nil {
 		return nil, invalid("/ref", "ref is required without items")
@@ -268,12 +326,58 @@ func (h *handlers) set(_ context.Context, raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := h.hooks.RunPre(context.Background(), hooks.Input{
+		Op: "set", Actor: hooks.ActorMCP, Root: h.root, ItemIDs: []string{ref.ID},
+	}); err != nil {
+		return nil, invalid("", err.Error())
+	}
 	//nolint:contextcheck // writes are short and run under the lock; only a listing is cancelable
 	it, err := backlog.Set(h.root, ref, setPatch(a.Priority, a.Section, a.Topics, a.BlockedBy, a.Related))
 	if err != nil {
 		return nil, backlog.Classify(err)
 	}
+	h.hooks.RunPost(context.Background(), hooks.Input{
+		Op: "set", Actor: hooks.ActorMCP, Root: h.root,
+		ItemIDs: []string{it.ID}, Changes: []hooks.Change{mcpHookChange(it)},
+	})
 	return outputItem(it), nil
+}
+
+func (h *handlers) postBatch(op string, out mcpschemas.ItemBatchOutput) {
+	if h.hooks == nil {
+		return
+	}
+	var ids []string
+	var changes []hooks.Change
+	for _, r := range out.Results {
+		if r.Item == nil {
+			continue
+		}
+		ids = append(ids, r.Item.ID)
+		res := ""
+		if r.Item.Resolution != nil {
+			res = string(*r.Item.Resolution)
+		}
+		changes = append(changes, hooks.Change{
+			ID:    r.Item.ID,
+			Title: r.Item.Title,
+			After: &hooks.ItemMeta{
+				State:      string(r.Item.State),
+				Priority:   string(r.Item.Priority),
+				Section:    r.Item.Section,
+				Resolution: res,
+				Topics:     r.Item.Topics,
+				BlockedBy:  r.Item.BlockedBy,
+				Related:    r.Item.Related,
+			},
+		})
+	}
+	if len(ids) == 0 {
+		return
+	}
+	h.hooks.RunPost(context.Background(), hooks.Input{
+		Op: op, Actor: hooks.ActorMCP, Root: h.root, ItemIDs: ids, Changes: changes,
+	})
 }
 
 // setPatch maps the fields given to a library patch: nil means no change and an
